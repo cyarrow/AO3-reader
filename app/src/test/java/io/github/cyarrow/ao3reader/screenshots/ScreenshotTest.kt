@@ -144,6 +144,48 @@ class ScreenshotTest {
         captureScreenRoboImage(File(out, "reader_paged_next_chapter.png").path)
     }
 
+    /** An English work shown side by side with a cached translation (no engine call needed). */
+    private fun englishWorkWithTranslation(mode: io.github.cyarrow.ao3reader.translate.TranslationMode) {
+        val en = io.github.cyarrow.ao3reader.ao3.Work(
+            id = 7, title = "Practice Room", authors = listOf("writer"), fandoms = listOf("ENHYPEN (Band)"),
+            characters = listOf("Lee Heeseung", "Sim Jaeyun | Jake"), language = "English",
+            chapters = listOf(io.github.cyarrow.ao3reader.ao3.Chapter(0, "Chapter 1: Late Again", body = listOf(
+                io.github.cyarrow.ao3reader.ao3.Block(io.github.cyarrow.ao3reader.ao3.Block.Kind.Paragraph, "Heeseung smiled at Jake across the practice room. \"You're late again,\" he said."),
+                io.github.cyarrow.ao3reader.ao3.Block(io.github.cyarrow.ao3reader.ao3.Block.Kind.Paragraph, "Jake rolled his eyes. \"Hyung, it was Jay's fault, not mine.\""),
+                io.github.cyarrow.ao3reader.ao3.Block(io.github.cyarrow.ao3reader.ao3.Block.Kind.Paragraph, "Later that night, Heeseung's phone buzzed: Jake had sent him a photo of the stars."),
+            ))),
+        )
+        runBlocking { app.container.library.saveWork(en) }
+        val t = io.github.cyarrow.ao3reader.translate.ChapterTranslation(
+            engine = "mlkit", title = "Chapter 1: 又遲到了", summary = emptyList(), notes = emptyList(), endNotes = emptyList(),
+            body = listOf("李羲承隔著練習室對沈載倫微笑。「你又遲到了，」他說。", "沈載倫翻了個白眼。「哥，那是朴綜星的錯，不是我的。」", "那天深夜，李羲承的手機響了：沈載倫傳給他一張星星的照片。"),
+        )
+        File(app.filesDir, "translations/7").apply { mkdirs() }.resolve("0.json")
+            .writeText(kotlinx.serialization.json.Json.encodeToString(io.github.cyarrow.ao3reader.translate.ChapterTranslation.serializer(), t))
+        app.container.library.update(7L) { it?.copy(translation = mode) }
+    }
+
+    @Test fun readerBilingual() {
+        settings { it.copy(mode = ReadingMode.Scroll, theme = ReaderTheme.Paper) }
+        englishWorkWithTranslation(io.github.cyarrow.ao3reader.translate.TranslationMode.Bilingual)
+        compose.setContent { AO3ReaderTheme { ReaderScreen(app.container, 7L, onBack = {}, onOpenFonts = {}) } }
+        settle()
+        compose.onRoot().captureRoboImage(File(out, "reader_bilingual.png").path)
+    }
+
+    @Test fun readerTranslateSheet() {
+        settings { it.copy(mode = ReadingMode.Scroll, theme = ReaderTheme.Paper) }
+        englishWorkWithTranslation(io.github.cyarrow.ao3reader.translate.TranslationMode.Translated)
+        compose.setContent { AO3ReaderTheme { ReaderScreen(app.container, 7L, onBack = {}, onOpenFonts = {}) } }
+        settle()
+        compose.onRoot().captureRoboImage(File(out, "reader_translated.png").path)
+        compose.onRoot().performTouchInput { click(center) }
+        settle()
+        compose.onNodeWithText("翻譯中").performClick()
+        settle()
+        captureScreenRoboImage(File(out, "reader_translate_sheet.png").path)
+    }
+
     @Test fun readerChrome() {
         settings { it.copy(mode = ReadingMode.Scroll, theme = ReaderTheme.Paper) }
         compose.setContent { AO3ReaderTheme { ReaderScreen(app.container, 1L, onBack = {}, onOpenFonts = {}) } }

@@ -95,6 +95,52 @@ class ReaderViewModel(private val container: AppContainer, private val workId: L
         }
     }
 
+    // ---------------------------------------------------------------- translation
+
+    private val _translations = MutableStateFlow<Map<Int, io.github.cyarrow.ao3reader.translate.ChapterTranslation>>(emptyMap())
+    val translations: StateFlow<Map<Int, io.github.cyarrow.ao3reader.translate.ChapterTranslation>> = _translations.asStateFlow()
+    private val _translating = MutableStateFlow<Set<Int>>(emptySet())
+    val translating: StateFlow<Set<Int>> = _translating.asStateFlow()
+    private val _translationError = MutableStateFlow<Throwable?>(null)
+    val translationError: StateFlow<Throwable?> = _translationError.asStateFlow()
+
+    fun setTranslationMode(mode: io.github.cyarrow.ao3reader.translate.TranslationMode) {
+        container.library.update(workId) { it?.copy(translation = mode) }
+    }
+
+    /** Makes sure [chapter] (and the next one, ahead of time) is translated when translation is on. */
+    fun ensureTranslated(chapter: Int, force: Boolean = false) {
+        val work = raw ?: return
+        if (work.partial) return
+        viewModelScope.launch {
+            val settings = container.readerPrefs.settings.first()
+            val repo = container.translations
+            if (force) {
+                repo.clear(workId)
+                _translations.value = emptyMap()
+            }
+            for (c in listOf(chapter, chapter + 1)) {
+                if (c !in work.chapters.indices || c in _translations.value || c in _translating.value) continue
+                _translating.value = _translating.value + c
+                try {
+                    val t = repo.translate(work, c, settings.translationEngine, settings.taiwanPhrases)
+                    _translations.value = _translations.value + (c to t)
+                    if (c == chapter) _translationError.value = null
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (c == chapter) _translationError.value = e
+                    break
+                } finally {
+                    _translating.value = _translating.value - c
+                }
+            }
+        }
+    }
+
+    /** Glossary changed: forget this work's translations so they are redone with the new names. */
+    fun glossaryChanged(chapter: Int) = ensureTranslated(chapter, force = true)
+
     fun setWorkConvert(mode: ConvertMode?) {
         container.library.update(workId) { it?.copy(convert = mode) }
         applyConversion()

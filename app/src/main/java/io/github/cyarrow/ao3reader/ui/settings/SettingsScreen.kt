@@ -46,6 +46,7 @@ fun SettingsScreen(
     onLogin: () -> Unit = {},
     onFonts: () -> Unit = {},
     onTranslateLab: () -> Unit = {},
+    translationSection: (@Composable () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val autoCheck by settings.autoCheckUpdates.collectAsState(initial = true)
@@ -96,12 +97,12 @@ fun SettingsScreen(
                 supportingContent = { Text(stringResource(R.string.settings_fonts_desc)) },
                 modifier = Modifier.clickable(onClick = onFonts),
             )
-            ListItem(
-                headlineContent = { Text(stringResource(R.string.settings_translate_lab)) },
-                supportingContent = { Text(stringResource(R.string.settings_translate_lab_desc)) },
-                modifier = Modifier.clickable(onClick = onTranslateLab),
-            )
             HorizontalDivider()
+            if (translationSection != null) {
+                SectionHeader(stringResource(R.string.settings_translation))
+                translationSection()
+                HorizontalDivider()
+            }
             SectionHeader(stringResource(R.string.settings_section_update))
             ListItem(
                 headlineContent = { Text(stringResource(R.string.settings_auto_check)) },

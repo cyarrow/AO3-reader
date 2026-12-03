@@ -46,6 +46,9 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Translate
+import io.github.cyarrow.ao3reader.translate.TranslationMode
+import io.github.cyarrow.ao3reader.reader.DisplayTranslation
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Slider
@@ -167,7 +170,14 @@ private fun ReaderBody(
         chapterNumber = chapterFormat(),
         downloading = stringResource(R.string.reader_downloading_rest),
     )
-    val chapters = remember(st.version, s.showNotes) { buildDisplay(st.work, s.showNotes, labels) }
+    val entriesAll by container.library.entries.collectAsState()
+    val translationMode = entriesAll[st.work.id]?.translation ?: TranslationMode.Off
+    val translationsMap by vm.translations.collectAsState()
+    val displayTranslation = if (translationMode == TranslationMode.Off) null
+        else DisplayTranslation(translationMode, translationsMap, colors.secondary)
+    val chapters = remember(st.version, s.showNotes, translationMode, translationsMap, colors) {
+        buildDisplay(st.work, s.showNotes, labels, displayTranslation)
+    }
     val installed by container.fonts.installed.collectAsState()
     val family = remember(s.fontId, s.fontWeight, installed) { container.fonts.family(s.fontId, s.fontWeight) }
     val density = LocalDensity.current
@@ -200,8 +210,11 @@ private fun ReaderBody(
     var navCounter by remember { mutableIntStateOf(0) }
     VolumeKeys(s.volumeKeys) { forward -> navRequest = if (forward) 1 else -1; navCounter++ }
 
-    val entries by container.library.entries.collectAsState()
-    val finished = entries[st.work.id]?.finished == true
+    val finished = entriesAll[st.work.id]?.finished == true
+    LaunchedEffect(translationMode, position.chapter, st.partial) {
+        if (translationMode != TranslationMode.Off) vm.ensureTranslated(position.chapter)
+    }
+    var showTranslate by remember { mutableStateOf(false) }
     val finishWork = {
         position = position.copy(atEnd = true)
         container.library.markFinished(st.work.id, true)
@@ -246,7 +259,24 @@ private fun ReaderBody(
             onNext = { jumpToChapter(position.chapter + 1) },
             onToc = { showToc = true },
             onSettings = { showSettings = true; chromeVisible = false },
+            onTranslate = { showTranslate = true; chromeVisible = false },
+            translating = translationMode != TranslationMode.Off,
         )
+        // Small status pill while the current chapter is being translated.
+        val translatingNow by vm.translating.collectAsState()
+        androidx.compose.animation.AnimatedVisibility(
+            visible = translationMode != TranslationMode.Off && position.chapter in translatingNow && position.chapter !in translationsMap,
+            enter = fadeIn(Motion.enter(Motion.Standard)), exit = fadeOut(Motion.exit(Motion.Fast)),
+            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 12.dp),
+        ) {
+            androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = colors.text.copy(alpha = 0.85f)) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = colors.background)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.translate_in_progress), color = colors.background, fontSize = 13.sp)
+                }
+            }
+        }
 
         val hintScope = rememberCoroutineScope()
         AnimatedVisibility(
@@ -262,6 +292,9 @@ private fun ReaderBody(
         TocSheet(chapters, position.chapter, colors, onSelect = { jumpToChapter(it); showToc = false; chromeVisible = false }) {
             showToc = false
         }
+    }
+    if (showTranslate) {
+        TranslateSheet(container, vm, st.work, position.chapter, translationMode, colors) { showTranslate = false }
     }
     if (showSettings) {
         ReaderSettingsSheet(container, s, st, colors, onWorkConvert = vm::setWorkConvert, onGlobalConvertChanged = vm::applyConversion,
@@ -674,6 +707,8 @@ private fun ReaderChrome(
     onNext: () -> Unit,
     onToc: () -> Unit,
     onSettings: () -> Unit,
+    onTranslate: () -> Unit = {},
+    translating: Boolean = false,
 ) {
     val bar = colors.background
     val line = colors.secondary.copy(alpha = 0.18f)
@@ -731,6 +766,7 @@ private fun ReaderChrome(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     ChromeButton(Icons.Filled.ChevronLeft, stringResource(R.string.reader_prev_chapter), colors, hasPrev, onPrev)
                     ChromeButton(Icons.AutoMirrored.Filled.List, stringResource(R.string.reader_toc), colors, true, onToc)
+                    ChromeButton(Icons.Filled.Translate, stringResource(if (translating) R.string.translate_on else R.string.translate), colors, true, onTranslate)
                     ChromeButton(Icons.Filled.TextFields, stringResource(R.string.reader_appearance), colors, true, onSettings)
                     ChromeButton(Icons.Filled.ChevronRight, stringResource(R.string.reader_next_chapter), colors, hasNext, onNext)
                 }

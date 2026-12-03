@@ -50,6 +50,11 @@ class GlossaryEngineTest {
         assertEquals("T0 T11", p.restore("ZQX1 ZQX12").text)
     }
 
+    @Test fun tidiesSpacesBetweenChinese() {
+        assertEquals("李羲承對着沈載倫微笑了。", GlossaryEngine.tidySpacing("李羲承 對着 沈載倫微笑了。"))
+        assertEquals("他說：「Jake 來了」", GlossaryEngine.tidySpacing("他說 ：「Jake 來了」"))
+    }
+
     @Test fun postFixesChineseSide() {
         assertEquals("李羲承說", GlossaryEngine.postFix("李熙勝說", glossary))
     }

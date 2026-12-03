@@ -134,7 +134,7 @@ fun TranslateLabScreen(container: AppContainer, onBack: () -> Unit) {
                     val translated = translator.translate(protected.text)
                     // Restore before converting, so targets stay exactly as typed.
                     val restored = protected.restore(traditional(translated))
-                    val fixed = GlossaryEngine.postFix(restored.text, glossary)
+                    val fixed = GlossaryEngine.tidySpacing(GlossaryEngine.postFix(restored.text, glossary))
                     LabResult(style.label, fixed, restored.survived, restored.total, System.currentTimeMillis() - t0)
                 }.getOrElse { LabResult(style.label, "", error = it.message) }
                 rows += row

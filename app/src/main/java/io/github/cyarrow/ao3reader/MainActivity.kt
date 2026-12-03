@@ -195,6 +195,9 @@ class MainActivity : ComponentActivity() {
                         val kind = io.github.cyarrow.ao3reader.account.AccountManager.ListKind.valueOf(entry.arguments!!.getString("kind")!!)
                         io.github.cyarrow.ao3reader.ui.account.UserListScreen(container, kind, onBack = { nav.popBackStack() }, onOpenWork = { nav.navigate("work/$it") })
                     }
+                    composable("glossaries") {
+                        io.github.cyarrow.ao3reader.ui.translate.GlossariesScreen(container, onBack = { nav.popBackStack() })
+                    }
                     composable("translate-lab") {
                         io.github.cyarrow.ao3reader.ui.translate.TranslateLabScreen(container, onBack = { nav.popBackStack() })
                     }
@@ -211,6 +214,11 @@ class MainActivity : ComponentActivity() {
                             onLogin = { nav.navigate("login") },
                             onFonts = { nav.navigate("fonts") },
                             onTranslateLab = { nav.navigate("translate-lab") },
+                            translationSection = {
+                                io.github.cyarrow.ao3reader.ui.translate.TranslationSettings(
+                                    container, onGlossaries = { nav.navigate("glossaries") }, onLab = { nav.navigate("translate-lab") },
+                                )
+                            },
                         )
                     }
                 }

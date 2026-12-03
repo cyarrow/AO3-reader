@@ -255,4 +255,34 @@
     <string name="lab_survived">Names kept %1$d/%2$d</string>
     <string name="settings_translate_lab">Translation test (experimental)</string>
     <string name="settings_translate_lab_desc">Try on-device English → Chinese translation with a name glossary</string>
+    <string name="translate">Translate</string>
+    <string name="translate_on">Translating</string>
+    <string name="translate_in_progress">Translating this chapter…</string>
+    <string name="translate_already_chinese">This work is already in Chinese.</string>
+    <string name="translate_mode_off">Original</string>
+    <string name="translate_mode_translated">Translation</string>
+    <string name="translate_mode_bilingual">Side by side</string>
+    <string name="translate_engine_line">Engine: %1$s (change in Settings)</string>
+    <string name="translate_engine_mlkit">On-device (ML Kit)</string>
+    <string name="translate_engine_deepl">DeepL</string>
+    <string name="translate_pack_missing">The Chinese language pack (about 30 MB) needs to be downloaded once.</string>
+    <string name="translate_deepl_missing">Add your DeepL key in Settings → Translation first.</string>
+    <string name="translate_failed">Translation failed: %1$s</string>
+    <string name="translate_done">This chapter is translated and saved on your phone.</string>
+    <string name="translate_retranslate">Translate again</string>
+    <string name="translate_glossary_title">Names · %1$s</string>
+    <string name="translate_glossary_hint">Names from this work\'s tags. Fill in how you want them written; they are used for every work in this fandom.</string>
+    <string name="translate_name_placeholder">Chinese name</string>
+    <string name="translate_save_names">Save and retranslate</string>
+    <string name="translate_edit_glossary">Edit full glossary</string>
+    <string name="glossary_general">General</string>
+    <string name="settings_translation">Translation</string>
+    <string name="settings_translation_engine">Translation engine</string>
+    <string name="settings_deepl_key">DeepL API key</string>
+    <string name="settings_deepl_key_desc">Stored encrypted on this phone. Free keys end in :fx.</string>
+    <string name="settings_glossaries">Glossaries</string>
+    <string name="settings_glossaries_desc">Names and terms used when translating</string>
+    <string name="saved">Saved</string>
+    <string name="glossaries_hint">One entry per line: English = 中文. A line with Chinese on both sides fixes the translation afterwards (e.g. 熙勝 = 羲承). Lines starting with # are notes.</string>
+    <string name="glossary_count">%1$d entries</string>
 </resources>

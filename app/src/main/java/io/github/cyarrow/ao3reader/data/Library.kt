@@ -46,6 +46,7 @@ data class LibraryEntry(
     val addedAt: Long = 0,
     /** Marked as finished by the reader ("作品讀完了"); stays until reading again from the start. */
     val finished: Boolean = false,
+    val translation: io.github.cyarrow.ao3reader.translate.TranslationMode = io.github.cyarrow.ao3reader.translate.TranslationMode.Off,
 ) {
     val isFinished: Boolean get() = finished || fraction >= 0.999f
 

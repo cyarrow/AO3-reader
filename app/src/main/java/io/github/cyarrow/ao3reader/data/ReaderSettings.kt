@@ -40,6 +40,8 @@ data class ReaderSettings(
     val tapHintShown: Boolean = false,
     /** Slide animation when turning pages by tap or volume key (swiping always follows the finger). */
     val pageAnimation: Boolean = true,
+    /** Translation engine id: "mlkit" (on-device) or "deepl". */
+    val translationEngine: String = "mlkit",
 )
 
 private val Context.readerStore by preferencesDataStore(name = "reader")

@@ -253,4 +253,34 @@
     <string name="lab_survived">名字保留 %1$d/%2$d</string>
     <string name="settings_translate_lab">翻譯測試（實驗中）</string>
     <string name="settings_translate_lab_desc">試用手機內建的英翻中，以及人名詞彙表</string>
+    <string name="translate">翻譯</string>
+    <string name="translate_on">翻譯中</string>
+    <string name="translate_in_progress">正在翻譯這一章…</string>
+    <string name="translate_already_chinese">這部作品已經是中文。</string>
+    <string name="translate_mode_off">原文</string>
+    <string name="translate_mode_translated">譯文</string>
+    <string name="translate_mode_bilingual">對照</string>
+    <string name="translate_engine_line">翻譯引擎：%1$s（可在設定更換）</string>
+    <string name="translate_engine_mlkit">手機內建（ML Kit）</string>
+    <string name="translate_engine_deepl">DeepL</string>
+    <string name="translate_pack_missing">需要先下載一次中文語言包（約 30MB）。</string>
+    <string name="translate_deepl_missing">請先到「設定 → 翻譯」填入 DeepL 金鑰。</string>
+    <string name="translate_failed">翻譯失敗：%1$s</string>
+    <string name="translate_done">這一章已翻譯，並存在手機上。</string>
+    <string name="translate_retranslate">重新翻譯</string>
+    <string name="translate_glossary_title">人名詞彙表 · %1$s</string>
+    <string name="translate_glossary_hint">以下是這部作品標籤裡的名字。填入你想要的中文寫法，這個 Fandom 的所有作品都會套用。</string>
+    <string name="translate_name_placeholder">中文譯名</string>
+    <string name="translate_save_names">儲存並重新翻譯</string>
+    <string name="translate_edit_glossary">編輯完整詞彙表</string>
+    <string name="glossary_general">通用</string>
+    <string name="settings_translation">翻譯</string>
+    <string name="settings_translation_engine">翻譯引擎</string>
+    <string name="settings_deepl_key">DeepL API 金鑰</string>
+    <string name="settings_deepl_key_desc">加密存在這台手機上。免費方案的金鑰以 :fx 結尾。</string>
+    <string name="settings_glossaries">詞彙表</string>
+    <string name="settings_glossaries_desc">翻譯時使用的人名與用詞</string>
+    <string name="saved">已儲存</string>
+    <string name="glossaries_hint">每行一個：英文 = 中文。兩邊都是中文的行會在翻譯後再修正（例如 熙勝 = 羲承）。# 開頭的行是備註。</string>
+    <string name="glossary_count">%1$d 個詞</string>
 </resources>

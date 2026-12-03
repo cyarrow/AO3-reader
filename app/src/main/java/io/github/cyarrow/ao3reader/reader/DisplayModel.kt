@@ -49,8 +49,57 @@ private fun Block.toDisplay(meta: Boolean): DisplayBlock = when (kind) {
     Block.Kind.Paragraph -> DisplayBlock(if (meta) DisplayBlock.Type.Meta else DisplayBlock.Type.Body, toAnnotated(), center)
 }
 
-fun buildDisplay(work: Work, showNotes: Boolean, labels: DisplayLabels): List<DisplayChapter> =
-    work.chapters.mapIndexed { i, ch ->
+/** Optional translation layer for [buildDisplay]. */
+class DisplayTranslation(
+    val mode: io.github.cyarrow.ao3reader.translate.TranslationMode,
+    val chapters: Map<Int, io.github.cyarrow.ao3reader.translate.ChapterTranslation>,
+    /** Color for translated lines in bilingual mode. */
+    val bilingualColor: androidx.compose.ui.graphics.Color,
+)
+
+/**
+ * Replaces (or, bilingual, follows) each block's text with its translation. The block count never changes,
+ * so reading positions and pagination keep working when the mode is switched.
+ */
+private fun translated(blocks: List<Block>, texts: List<String>?, t: DisplayTranslation?): List<Block> {
+    if (t == null || texts == null || t.mode == io.github.cyarrow.ao3reader.translate.TranslationMode.Off) return blocks
+    return blocks.mapIndexed { i, b ->
+        val tr = texts.getOrNull(i).orEmpty()
+        when {
+            b.kind == Block.Kind.Divider || tr.isBlank() -> b
+            t.mode == io.github.cyarrow.ao3reader.translate.TranslationMode.Translated -> b.copy(text = tr, spans = emptyList())
+            else -> b // bilingual handled at display time to color the translation
+        }
+    }
+}
+
+private fun bilingual(block: DisplayBlock, tr: String?, color: androidx.compose.ui.graphics.Color): DisplayBlock {
+    if (tr.isNullOrBlank() || block.type == DisplayBlock.Type.Divider) return block
+    val text = buildAnnotatedString {
+        append(block.text)
+        append("\n")
+        pushStyle(SpanStyle(color = color))
+        append(tr)
+        pop()
+    }
+    return block.copy(text = text)
+}
+
+fun buildDisplay(work: Work, showNotes: Boolean, labels: DisplayLabels, translation: DisplayTranslation? = null): List<DisplayChapter> =
+    work.chapters.mapIndexed { i, original ->
+        val tr = translation?.chapters?.get(i)
+        val isBilingual = translation?.mode == io.github.cyarrow.ao3reader.translate.TranslationMode.Bilingual && tr != null
+        val ch = if (tr == null) original else original.copy(
+            title = if (translation.mode == io.github.cyarrow.ao3reader.translate.TranslationMode.Translated && tr.title.isNotBlank()) tr.title else original.title,
+            summary = translated(original.summary, tr.summary, translation),
+            notes = translated(original.notes, tr.notes, translation),
+            body = translated(original.body, tr.body, translation),
+            endNotes = translated(original.endNotes, tr.endNotes, translation),
+        )
+        fun Block.show(meta: Boolean, trText: String?): DisplayBlock {
+            val d = toDisplay(meta)
+            return if (isBilingual) bilingual(d, trText, translation!!.bilingualColor) else d
+        }
         val blocks = mutableListOf<DisplayBlock>()
         val heading = parseChapterHeading(ch.title)
         val title = chapterListTitle(ch.title, labels.chapterNumber, work.title)
@@ -60,20 +109,20 @@ fun buildDisplay(work: Work, showNotes: Boolean, labels: DisplayLabels): List<Di
         } else {
             blocks += DisplayBlock(DisplayBlock.Type.ChapterTitle, AnnotatedString(title), center = true)
         }
-        fun section(label: String, content: List<Block>) {
+        fun section(label: String, content: List<Block>, trTexts: List<String>? = null) {
             if (!showNotes || content.isEmpty()) return
             blocks += DisplayBlock(DisplayBlock.Type.Label, AnnotatedString(label))
-            content.forEach { blocks += it.toDisplay(meta = true) }
+            content.forEachIndexed { k, b -> blocks += b.show(meta = true, trText = trTexts?.getOrNull(k)) }
         }
         if (i == 0) section(labels.workNotes, work.notes)
-        section(labels.summary, ch.summary)
-        section(labels.notes, ch.notes)
+        section(labels.summary, ch.summary, tr?.summary)
+        section(labels.notes, ch.notes, tr?.notes)
         if (blocks.size > 1) blocks += DisplayBlock(DisplayBlock.Type.Divider, AnnotatedString(""))
         if (ch.body.isEmpty() && work.partial) {
             blocks += DisplayBlock(DisplayBlock.Type.Meta, AnnotatedString(labels.downloading), center = true)
         }
-        ch.body.forEach { blocks += it.toDisplay(meta = false) }
-        section(labels.endNotes, ch.endNotes)
+        ch.body.forEachIndexed { k, b -> blocks += b.show(meta = false, trText = tr?.body?.getOrNull(k)) }
+        section(labels.endNotes, ch.endNotes, tr?.endNotes)
         if (i == work.chapters.lastIndex) section(labels.workEndNotes, work.endNotes)
         DisplayChapter(i, title, blocks)
     }

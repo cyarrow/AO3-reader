@@ -86,6 +86,11 @@ object GlossaryEngine {
         return Protected(out, targets, style)
     }
 
+    private val cjkGap = Regex("(?<=[\\p{IsHan}\\u3000-\\u303F\\uFF00-\\uFFEF])[ \\t]+(?=[\\p{IsHan}\\u3000-\\u303F\\uFF00-\\uFFEF])")
+
+    /** Removes spaces left between Chinese characters (names restored where English had spaces around them). */
+    fun tidySpacing(text: String): String = cjkGap.replace(text, "")
+
     /** Applies CJK-side fixes such as "熙勝" -> "羲承" after translation. */
     fun postFix(text: String, entries: List<GlossaryEntry>): String =
         entries.filter { it.isPostFix }.sortedByDescending { it.source.length }

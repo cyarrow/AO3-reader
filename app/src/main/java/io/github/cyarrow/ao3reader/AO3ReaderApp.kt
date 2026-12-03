@@ -60,6 +60,20 @@ class AppContainer(private val app: Application) {
     val readerPrefs = ReaderPreferences(app)
     val fonts = FontRepository(app, httpClient)
 
+    val deeplKey = io.github.cyarrow.ao3reader.account.SecureStore(app, "deepl")
+    val mlKit by lazy { io.github.cyarrow.ao3reader.translate.MlKitTranslator() }
+    val glossaries = io.github.cyarrow.ao3reader.translate.GlossaryStore(app)
+    val translations by lazy {
+        io.github.cyarrow.ao3reader.translate.TranslationRepository(
+            app,
+            mapOf(
+                "mlkit" to io.github.cyarrow.ao3reader.translate.MlKitEngine { mlKit },
+                "deepl" to io.github.cyarrow.ao3reader.translate.DeepLEngine(httpClient) { runCatching { deeplKey.read() }.getOrNull() },
+            ),
+            glossaries,
+        ) { converter() }
+    }
+
     /** Search results seen recently, so the work page can show details before the full work loads. */
     val summaries = ConcurrentHashMap<Long, WorkSummary>()
 
