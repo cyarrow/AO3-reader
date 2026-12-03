@@ -236,4 +236,21 @@
     <string name="shelf_remove_desc">會從這台裝置移除，閱讀進度也會一併刪除；不影響你的 AO3 帳號。</string>
     <string name="reader_page_animation">翻頁動畫</string>
     <string name="reader_page_animation_desc">點擊或音量鍵翻頁時滑動；關閉則立即換頁</string>
+    <string name="lab_title">翻譯測試（實驗）</string>
+    <string name="lab_intro">用手機內建的 Google ML Kit 翻譯同一段英文，並比較幾種保護詞彙的方式。請看哪一種的名字全部正確、讀起來最自然。</string>
+    <string name="lab_model">中文語言包</string>
+    <string name="lab_model_checking">檢查中…</string>
+    <string name="lab_model_ready">已下載，可以離線翻譯</string>
+    <string name="lab_model_missing">尚未下載（約 30MB，只需下載一次）</string>
+    <string name="lab_wifi_only">只用 Wi-Fi 下載</string>
+    <string name="lab_download">下載</string>
+    <string name="lab_download_failed">下載失敗：%1$s</string>
+    <string name="lab_source">英文原文</string>
+    <string name="lab_glossary">詞彙表（英文 = 中文）</string>
+    <string name="lab_run">翻譯並比較</string>
+    <string name="lab_reset">還原範例</string>
+    <string name="lab_baseline">不用詞彙表（純機器翻譯）</string>
+    <string name="lab_survived">名字保留 %1$d/%2$d</string>
+    <string name="settings_translate_lab">翻譯測試（實驗中）</string>
+    <string name="settings_translate_lab_desc">試用手機內建的英翻中，以及人名詞彙表</string>
 </resources>

@@ -238,4 +238,21 @@
     <string name="shelf_remove_desc">They are removed from this device together with reading progress. Your AO3 account is not affected.</string>
     <string name="reader_page_animation">Page turn animation</string>
     <string name="reader_page_animation_desc">Slide when turning pages by tapping or with the volume keys</string>
+    <string name="lab_title">Translation test</string>
+    <string name="lab_intro">Translates the same English text on your phone with Google ML Kit, trying several ways of protecting glossary names. Look for the version whose names all came through correctly and reads most naturally.</string>
+    <string name="lab_model">Chinese language pack</string>
+    <string name="lab_model_checking">Checking…</string>
+    <string name="lab_model_ready">Downloaded — translation works offline</string>
+    <string name="lab_model_missing">Not downloaded yet (about 30 MB, one time)</string>
+    <string name="lab_wifi_only">Wi-Fi only</string>
+    <string name="lab_download">Download</string>
+    <string name="lab_download_failed">Download failed: %1$s</string>
+    <string name="lab_source">English text</string>
+    <string name="lab_glossary">Glossary (English = 中文)</string>
+    <string name="lab_run">Translate and compare</string>
+    <string name="lab_reset">Reset sample</string>
+    <string name="lab_baseline">No glossary (plain machine translation)</string>
+    <string name="lab_survived">Names kept %1$d/%2$d</string>
+    <string name="settings_translate_lab">Translation test (experimental)</string>
+    <string name="settings_translate_lab_desc">Try on-device English → Chinese translation with a name glossary</string>
 </resources>

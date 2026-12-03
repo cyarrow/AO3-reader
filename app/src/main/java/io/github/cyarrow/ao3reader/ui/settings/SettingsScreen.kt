@@ -45,6 +45,7 @@ fun SettingsScreen(
     account: io.github.cyarrow.ao3reader.account.AccountManager? = null,
     onLogin: () -> Unit = {},
     onFonts: () -> Unit = {},
+    onTranslateLab: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     val autoCheck by settings.autoCheckUpdates.collectAsState(initial = true)
@@ -94,6 +95,11 @@ fun SettingsScreen(
                 headlineContent = { Text(stringResource(R.string.fonts_title)) },
                 supportingContent = { Text(stringResource(R.string.settings_fonts_desc)) },
                 modifier = Modifier.clickable(onClick = onFonts),
+            )
+            ListItem(
+                headlineContent = { Text(stringResource(R.string.settings_translate_lab)) },
+                supportingContent = { Text(stringResource(R.string.settings_translate_lab_desc)) },
+                modifier = Modifier.clickable(onClick = onTranslateLab),
             )
             HorizontalDivider()
             SectionHeader(stringResource(R.string.settings_section_update))
