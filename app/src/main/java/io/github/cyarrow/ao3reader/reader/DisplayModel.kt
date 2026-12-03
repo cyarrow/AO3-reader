@@ -11,7 +11,13 @@ import io.github.cyarrow.ao3reader.ao3.StyleSpan
 import io.github.cyarrow.ao3reader.ao3.Work
 
 /** A renderable unit in the reader. Both scroll and page modes render exactly these. */
-data class DisplayBlock(val type: Type, val text: AnnotatedString, val center: Boolean = false) {
+data class DisplayBlock(
+    val type: Type,
+    val text: AnnotatedString,
+    val center: Boolean = false,
+    /** Source paragraph, for highlights; null for generated blocks (titles, labels, dividers). */
+    val ref: io.github.cyarrow.ao3reader.data.BlockRef? = null,
+) {
     enum class Type { ChapterNumber, ChapterTitle, Label, Meta, Body, Quote, Heading, Divider }
 }
 
@@ -85,8 +91,41 @@ private fun bilingual(block: DisplayBlock, tr: String?, color: androidx.compose.
     return block.copy(text = text)
 }
 
-fun buildDisplay(work: Work, showNotes: Boolean, labels: DisplayLabels, translation: DisplayTranslation? = null): List<DisplayChapter> =
+/** Paints highlights onto a block. Ranges refer to the original text (bilingual shows it first). */
+private fun DisplayBlock.withHighlights(
+    hs: List<io.github.cyarrow.ao3reader.data.Highlight>,
+    originalLength: Int,
+    translatedOnly: Boolean,
+    alpha: Float,
+): DisplayBlock {
+    if (hs.isEmpty()) return this
+    val out = androidx.compose.ui.text.AnnotatedString.Builder(text)
+    for (h in hs) {
+        val bg = androidx.compose.ui.graphics.Color(h.color.argb).copy(alpha = alpha)
+        if (translatedOnly) {
+            // Translation-only: the original offsets don't apply, so tint the whole paragraph lightly.
+            out.addStyle(SpanStyle(background = bg.copy(alpha = alpha * 0.6f)), 0, text.length)
+        } else {
+            val s = h.start.coerceIn(0, minOf(originalLength, text.length))
+            val e = h.end.coerceIn(s, minOf(originalLength, text.length))
+            if (e > s) out.addStyle(SpanStyle(background = bg), s, e)
+        }
+    }
+    return copy(text = out.toAnnotatedString())
+}
+
+fun buildDisplay(
+    work: Work,
+    showNotes: Boolean,
+    labels: DisplayLabels,
+    translation: DisplayTranslation? = null,
+    highlights: List<io.github.cyarrow.ao3reader.data.Highlight> = emptyList(),
+    highlightAlpha: Float = 0.45f,
+): List<DisplayChapter> =
     work.chapters.mapIndexed { i, original ->
+        val chapterHighlights = highlights.filter { it.chapter == i }.groupBy { it.ref }
+        val translatedOnly = translation?.mode == io.github.cyarrow.ao3reader.translate.TranslationMode.Translated &&
+            translation.chapters[i] != null
         val tr = translation?.chapters?.get(i)
         val isBilingual = translation?.mode == io.github.cyarrow.ao3reader.translate.TranslationMode.Bilingual && tr != null
         val ch = if (tr == null) original else original.copy(
@@ -96,9 +135,12 @@ fun buildDisplay(work: Work, showNotes: Boolean, labels: DisplayLabels, translat
             body = translated(original.body, tr.body, translation),
             endNotes = translated(original.endNotes, tr.endNotes, translation),
         )
-        fun Block.show(meta: Boolean, trText: String?): DisplayBlock {
-            val d = toDisplay(meta)
-            return if (isBilingual) bilingual(d, trText, translation!!.bilingualColor) else d
+        fun Block.show(meta: Boolean, trText: String?, ref: io.github.cyarrow.ao3reader.data.BlockRef? = null): DisplayBlock {
+            val base = toDisplay(meta).copy(ref = ref)
+            val originalLength = base.text.length
+            val d = if (isBilingual) bilingual(base, trText, translation!!.bilingualColor) else base
+            val hs = ref?.let { chapterHighlights[it] }.orEmpty()
+            return d.withHighlights(hs, originalLength, translatedOnly, highlightAlpha)
         }
         val blocks = mutableListOf<DisplayBlock>()
         val heading = parseChapterHeading(ch.title)
@@ -109,20 +151,24 @@ fun buildDisplay(work: Work, showNotes: Boolean, labels: DisplayLabels, translat
         } else {
             blocks += DisplayBlock(DisplayBlock.Type.ChapterTitle, AnnotatedString(title), center = true)
         }
-        fun section(label: String, content: List<Block>, trTexts: List<String>? = null) {
+        fun section(label: String, content: List<Block>, trTexts: List<String>? = null, sectionName: String? = null) {
             if (!showNotes || content.isEmpty()) return
             blocks += DisplayBlock(DisplayBlock.Type.Label, AnnotatedString(label))
-            content.forEachIndexed { k, b -> blocks += b.show(meta = true, trText = trTexts?.getOrNull(k)) }
+            content.forEachIndexed { k, b ->
+                blocks += b.show(meta = true, trText = trTexts?.getOrNull(k), ref = sectionName?.let { io.github.cyarrow.ao3reader.data.BlockRef(it, k) })
+            }
         }
         if (i == 0) section(labels.workNotes, work.notes)
-        section(labels.summary, ch.summary, tr?.summary)
-        section(labels.notes, ch.notes, tr?.notes)
+        section(labels.summary, ch.summary, tr?.summary, "summary")
+        section(labels.notes, ch.notes, tr?.notes, "notes")
         if (blocks.size > 1) blocks += DisplayBlock(DisplayBlock.Type.Divider, AnnotatedString(""))
         if (ch.body.isEmpty() && work.partial) {
             blocks += DisplayBlock(DisplayBlock.Type.Meta, AnnotatedString(labels.downloading), center = true)
         }
-        ch.body.forEachIndexed { k, b -> blocks += b.show(meta = false, trText = tr?.body?.getOrNull(k)) }
-        section(labels.endNotes, ch.endNotes, tr?.endNotes)
+        ch.body.forEachIndexed { k, b ->
+            blocks += b.show(meta = false, trText = tr?.body?.getOrNull(k), ref = io.github.cyarrow.ao3reader.data.BlockRef("body", k))
+        }
+        section(labels.endNotes, ch.endNotes, tr?.endNotes, "endNotes")
         if (i == work.chapters.lastIndex) section(labels.workEndNotes, work.endNotes)
         DisplayChapter(i, title, blocks)
     }

@@ -43,6 +43,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,26 +66,49 @@ import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TocSheet(chapters: List<DisplayChapter>, current: Int, colors: ReaderColors, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+fun TocSheet(
+    chapters: List<DisplayChapter>,
+    current: Int,
+    colors: ReaderColors,
+    onSelect: (Int) -> Unit,
+    highlights: List<io.github.cyarrow.ao3reader.data.Highlight> = emptyList(),
+    onSelectHighlight: (io.github.cyarrow.ao3reader.data.Highlight) -> Unit = {},
+    onDismiss: () -> Unit,
+) {
+    var tab by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableIntStateOf(0) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.background, contentColor = colors.text) {
-        Text(
-            stringResource(R.string.reader_toc), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = colors.text,
-        )
-        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
-        LazyColumn(state = listState, modifier = Modifier.padding(bottom = 24.dp)) {
-            itemsIndexed(chapters) { i, ch ->
-                val selected = i == current
-                Row(
-                    Modifier.fillMaxWidth().clickable { onSelect(i) }
-                        .background(if (selected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
-                        .padding(horizontal = 24.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        ch.title, color = if (selected) colors.accent else colors.text, fontSize = 15.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    )
+        androidx.compose.material3.PrimaryTabRow(selectedTabIndex = tab, containerColor = colors.background, contentColor = colors.text) {
+            androidx.compose.material3.Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.toc_tab_chapters)) })
+            androidx.compose.material3.Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.toc_tab_highlights, highlights.size)) })
+        }
+        if (tab == 0) {
+            val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
+            LazyColumn(state = listState, modifier = Modifier.padding(bottom = 24.dp)) {
+                itemsIndexed(chapters) { i, ch ->
+                    val selected = i == current
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onSelect(i) }
+                            .background(if (selected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            ch.title, color = if (selected) colors.accent else colors.text, fontSize = 15.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        } else {
+            val sorted = highlights.sortedWith(compareBy({ it.chapter }, { it.ref.section != "body" }, { it.ref.index }, { it.start }))
+            LazyColumn(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+                if (sorted.isEmpty()) item {
+                    Text(stringResource(R.string.highlights_empty), color = colors.secondary, modifier = Modifier.padding(vertical = 24.dp))
+                }
+                itemsIndexed(sorted) { _, h ->
+                    Text(chapters.getOrNull(h.chapter)?.title.orEmpty(), color = colors.secondary, fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 8.dp))
+                    HighlightRow(h, colors, onClick = { onSelectHighlight(h) })
                 }
             }
         }

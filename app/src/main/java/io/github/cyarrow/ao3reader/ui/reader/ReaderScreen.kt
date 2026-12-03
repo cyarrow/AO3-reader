@@ -174,8 +174,15 @@ private fun ReaderBody(
     val translationsMap by vm.translations.collectAsState()
     val displayTranslation = if (translationMode == TranslationMode.Off) null
         else DisplayTranslation(translationMode, translationsMap, colors.secondary)
-    val chapters = remember(st.version, s.showNotes, translationMode, translationsMap, colors) {
-        buildDisplay(st.work, s.showNotes, labels, displayTranslation)
+    val allHighlights by container.highlights.all.collectAsState()
+    val workHighlights = remember(allHighlights, st.work.id) { allHighlights.filter { it.workId == st.work.id } }
+    val chapters = remember(st.version, s.showNotes, translationMode, translationsMap, colors, workHighlights) {
+        buildDisplay(st.work, s.showNotes, labels, displayTranslation, workHighlights, if (colors.isDark) 0.32f else 0.45f)
+    }
+    // Long-press target for the highlight panel: chapter and display block index.
+    var highlightTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val onLongPressBlock = { ch: Int, block: Int ->
+        if (chapters.getOrNull(ch)?.blocks?.getOrNull(block)?.ref != null) highlightTarget = ch to block
     }
     val progress = remember(chapters) { io.github.cyarrow.ao3reader.reader.ProgressIndex(chapters) }
     val installed by container.fonts.installed.collectAsState()
@@ -230,7 +237,7 @@ private fun ReaderBody(
                 onTap = toggleChrome,
                 navRequest = navRequest, navCounter = navCounter,
                 finished = finished, onNextChapter = { jumpToChapter(it) }, onFinishWork = finishWork,
-                progress = progress,
+                progress = progress, onLongPressBlock = onLongPressBlock,
             )
             ReadingMode.Paged -> PagedReader(
                 chapters, styles, colors, s, position,
@@ -238,6 +245,7 @@ private fun ReaderBody(
                 onTap = toggleChrome,
                 navRequest = navRequest, navCounter = navCounter,
                 finished = finished, onNextChapter = { jumpToChapter(it) }, onFinishWork = finishWork,
+                onLongPressBlock = onLongPressBlock,
             )
         }
 
@@ -290,9 +298,36 @@ private fun ReaderBody(
     }
 
     if (showToc) {
-        TocSheet(chapters, position.chapter, colors, onSelect = { jumpToChapter(it); showToc = false; chromeVisible = false }) {
+        TocSheet(
+            chapters, position.chapter, colors,
+            onSelect = { jumpToChapter(it); showToc = false; chromeVisible = false },
+            highlights = workHighlights,
+            onSelectHighlight = { h ->
+                val block = chapters.getOrNull(h.chapter)?.blocks?.indexOfFirst { it.ref == h.ref } ?: -1
+                position = Position(h.chapter, block.coerceAtLeast(0), 0)
+                showToc = false; chromeVisible = false
+            },
+        ) {
             showToc = false
         }
+    }
+    highlightTarget?.let { (ch, blockIndex) ->
+        val block = chapters.getOrNull(ch)?.blocks?.getOrNull(blockIndex)
+        val ref = block?.ref
+        val source = ref?.let { r ->
+            val c = st.work.chapters.getOrNull(ch)
+            when (r.section) {
+                "summary" -> c?.summary
+                "notes" -> c?.notes
+                "endNotes" -> c?.endNotes
+                else -> c?.body
+            }?.getOrNull(r.index)?.text
+        }
+        if (ref == null || source == null) highlightTarget = null
+        else HighlightSheet(
+            container.highlights, st.work.id, ch, ref, source,
+            workHighlights.filter { it.chapter == ch && it.ref == ref }, colors,
+        ) { highlightTarget = null }
     }
     if (showTranslate) {
         TranslateSheet(container, vm, st.work, position.chapter, translationMode, colors) { showTranslate = false }
@@ -329,6 +364,7 @@ private fun ScrollReader(
     onNextChapter: (Int) -> Unit,
     onFinishWork: () -> Unit,
     progress: io.github.cyarrow.ao3reader.reader.ProgressIndex,
+    onLongPressBlock: (Int, Int) -> Unit = { _, _ -> },
 ) {
     // Flatten every chapter into one list for continuous scrolling; block index -1 is the chapter's end actions.
     val offsets = remember(chapters) { chapters.runningFold(0) { acc, c -> acc + c.blocks.size + 1 } }
@@ -374,6 +410,13 @@ private fun ScrollReader(
                         detectTapGestures(
                             onPress = { wasScrolling = listState.isScrollInProgress },
                             onTap = { if (!wasScrolling) onTap() },
+                            onLongPress = { offset ->
+                                // Item offsets are measured from the viewport start (after the top content padding).
+                                val y = offset.y.toInt() + listState.layoutInfo.viewportStartOffset
+                                val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
+                                val (ch, block) = hit?.let { items.getOrNull(it.index) } ?: return@detectTapGestures
+                                if (block >= 0) onLongPressBlock(ch, block)
+                            },
                         )
                     },
                 contentPadding = PaddingValues(start = margin, end = margin, top = 40.dp, bottom = 96.dp),
@@ -429,6 +472,7 @@ private fun PagedReader(
     finished: Boolean,
     onNextChapter: (Int) -> Unit,
     onFinishWork: () -> Unit,
+    onLongPressBlock: (Int, Int) -> Unit = { _, _ -> },
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
@@ -521,20 +565,29 @@ private fun PagedReader(
                 key = { it },
             ) { page ->
                 val idx = page - lead
+                val sliceBounds = remember(idx, pageList) { mutableMapOf<Int, IntRange>() }
+                val headerPx = with(density) { headerH.roundToPx() }
                 Column(
                     Modifier
                         .fillMaxSize()
                         .background(colors.background)
-                        .pointerInput(s.tapToTurn) {
-                            detectTapGestures(onTap = { offset ->
-                                val third = size.width / 3f
-                                when {
-                                    !s.tapToTurn -> onTap()
-                                    offset.x < third -> turn(-1)
-                                    offset.x > third * 2 -> turn(1)
-                                    else -> onTap()
-                                }
-                            })
+                        .pointerInput(s.tapToTurn, idx, pageList) {
+                            detectTapGestures(
+                                onTap = { offset ->
+                                    val third = size.width / 3f
+                                    when {
+                                        !s.tapToTurn -> onTap()
+                                        offset.x < third -> turn(-1)
+                                        offset.x > third * 2 -> turn(1)
+                                        else -> onTap()
+                                    }
+                                },
+                                onLongPress = { offset ->
+                                    val y = offset.y.toInt() - headerPx
+                                    val slice = sliceBounds.entries.firstOrNull { y in it.value }?.key ?: return@detectTapGestures
+                                    pageList.getOrNull(idx)?.slices?.getOrNull(slice)?.let { onLongPressBlock(chapterIndex, it.blockIndex) }
+                                },
+                            )
                         }
                 ) {
                     Box(Modifier.height(headerH).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
@@ -554,7 +607,7 @@ private fun PagedReader(
                                     onNextChapter = { onNextChapter(chapterIndex + 1) }, onFinishWork = onFinishWork,
                                 )
                             }
-                            else -> PageView(chapter, pageList[idx], styles, colors)
+                            else -> PageView(chapter, pageList[idx], styles, colors) { i, top, bottom -> sliceBounds[i] = top until bottom }
                         }
                     }
                     Row(Modifier.height(footerH).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

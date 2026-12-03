@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -184,6 +185,42 @@ class ScreenshotTest {
         compose.onNodeWithText("翻譯中").performClick()
         settle()
         captureScreenRoboImage(File(out, "reader_translate_sheet.png").path)
+    }
+
+    private fun longPressAndHighlight(fileName: String) {
+        compose.onNodeWithText("第二段有", substring = true).performTouchInput { longClick() }
+        settle()
+        compose.onNodeWithText("拖曳選取要畫線的文字；沒有選取就畫整段。").assertExists()
+        captureScreenRoboImage(File(out, "${fileName}_sheet.png").path)
+        compose.onAllNodesWithText("畫線").fetchSemanticsNodes().size.let { org.junit.Assert.assertTrue(it >= 2) }
+        compose.onAllNodesWithText("畫線")[1].performClick()
+        settle()
+        val saved = app.container.highlights.forWork(1L)
+        org.junit.Assert.assertEquals(1, saved.size)
+        org.junit.Assert.assertEquals("body", saved[0].ref.section)
+        captureScreenRoboImage(File(out, "$fileName.png").path)
+    }
+
+    @Test fun highlightScroll() {
+        settings { it.copy(mode = ReadingMode.Scroll, theme = ReaderTheme.Paper) }
+        compose.setContent { AO3ReaderTheme { ReaderScreen(app.container, 1L, onBack = {}, onOpenFonts = {}) } }
+        settle()
+        longPressAndHighlight("reader_highlight_scroll")
+        // The highlights tab lists it.
+        compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(width * 0.5f, height * 0.3f)) }
+        settle()
+        compose.onNodeWithText("目錄").performClick()
+        settle()
+        compose.onNodeWithText("畫線（1）").performClick()
+        settle()
+        captureScreenRoboImage(File(out, "reader_highlights_tab.png").path)
+    }
+
+    @Test fun highlightPaged() {
+        settings { it.copy(mode = ReadingMode.Paged, theme = ReaderTheme.Paper, tapHintShown = true) }
+        compose.setContent { AO3ReaderTheme { ReaderScreen(app.container, 1L, onBack = {}, onOpenFonts = {}) } }
+        settle()
+        longPressAndHighlight("reader_highlight_paged")
     }
 
     @Test fun readerChrome() {

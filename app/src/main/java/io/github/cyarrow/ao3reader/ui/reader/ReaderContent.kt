@@ -11,6 +11,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import io.github.cyarrow.ao3reader.reader.DisplayBlock
@@ -35,7 +37,14 @@ fun BlockView(block: DisplayBlock, styles: ReaderStyles, colors: ReaderColors, s
 
 /** Renders one page: slices separated by exactly the spacing the paginator assumed. */
 @Composable
-fun PageView(chapter: DisplayChapter, page: Page, styles: ReaderStyles, colors: ReaderColors) {
+fun PageView(
+    chapter: DisplayChapter,
+    page: Page,
+    styles: ReaderStyles,
+    colors: ReaderColors,
+    /** Receives each slice's vertical extent (px, relative to this view) so a long-press can find its paragraph. */
+    onSliceBounds: ((sliceIndex: Int, top: Int, bottom: Int) -> Unit)? = null,
+) {
     val density = LocalDensity.current
     Column(Modifier.fillMaxWidth()) {
         page.slices.forEachIndexed { i, slice ->
@@ -46,7 +55,10 @@ fun PageView(chapter: DisplayChapter, page: Page, styles: ReaderStyles, colors: 
             }
             val block = chapter.blocks[slice.blockIndex]
             if (block.type == DisplayBlock.Type.Divider || slice.end > slice.start) {
-                BlockView(block, styles, colors, slice.start, slice.end)
+                Box(Modifier.onGloballyPositioned { c ->
+                    val top = c.positionInParent().y.toInt()
+                    onSliceBounds?.invoke(i, top, top + c.size.height)
+                }) { BlockView(block, styles, colors, slice.start, slice.end) }
             }
         }
     }

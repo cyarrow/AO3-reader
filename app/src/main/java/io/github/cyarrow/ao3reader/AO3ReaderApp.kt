@@ -63,6 +63,7 @@ class AppContainer(private val app: Application) {
     val deeplKey = io.github.cyarrow.ao3reader.account.SecureStore(app, "deepl")
     val mlKit by lazy { io.github.cyarrow.ao3reader.translate.MlKitTranslator() }
     val glossaries = io.github.cyarrow.ao3reader.translate.GlossaryStore(app)
+    val highlights = io.github.cyarrow.ao3reader.data.HighlightStore(app)
     val translations by lazy {
         io.github.cyarrow.ao3reader.translate.TranslationRepository(
             app,

@@ -285,4 +285,13 @@
     <string name="saved">Saved</string>
     <string name="glossaries_hint">One entry per line: English = 中文. A line with Chinese on both sides fixes the translation afterwards (e.g. 熙勝 = 羲承). Lines starting with # are notes.</string>
     <string name="glossary_count">%1$d entries</string>
+    <string name="highlight_title">Highlight</string>
+    <string name="highlight_hint">Drag the handles to choose the words. Nothing selected marks the whole paragraph.</string>
+    <string name="highlight_note">Note (optional)</string>
+    <string name="highlight_save">Highlight</string>
+    <string name="highlight_copy">Copy</string>
+    <string name="highlight_existing">Highlights in this paragraph</string>
+    <string name="toc_tab_chapters">Chapters</string>
+    <string name="toc_tab_highlights">Highlights (%1$d)</string>
+    <string name="highlights_empty">Long-press any paragraph to highlight it.</string>
 </resources>
