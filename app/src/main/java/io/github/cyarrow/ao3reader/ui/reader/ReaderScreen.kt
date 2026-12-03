@@ -38,7 +38,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -178,6 +177,7 @@ private fun ReaderBody(
     val chapters = remember(st.version, s.showNotes, translationMode, translationsMap, colors) {
         buildDisplay(st.work, s.showNotes, labels, displayTranslation)
     }
+    val progress = remember(chapters) { io.github.cyarrow.ao3reader.reader.ProgressIndex(chapters) }
     val installed by container.fonts.installed.collectAsState()
     val family = remember(s.fontId, s.fontWeight, installed) { container.fonts.family(s.fontId, s.fontWeight) }
     val density = LocalDensity.current
@@ -194,10 +194,10 @@ private fun ReaderBody(
 
     // Persist position (debounced) and on leaving.
     LaunchedEffect(Unit) {
-        snapshotFlow { position }.debounce(600).collect { p -> vm.saveProgress(p.chapter, p.block, p.char, fraction(chapters, p)) }
+        snapshotFlow { position }.debounce(600).collect { p -> vm.saveProgress(p.chapter, p.block, p.char, fraction(progress, p)) }
     }
     DisposableEffect(Unit) {
-        onDispose { vm.saveProgress(position.chapter, position.block, position.char, fraction(chapters, position)) }
+        onDispose { vm.saveProgress(position.chapter, position.block, position.char, fraction(progress, position)) }
     }
 
     SystemBars(chromeVisible, colors.isDark)
@@ -230,6 +230,7 @@ private fun ReaderBody(
                 onTap = toggleChrome,
                 navRequest = navRequest, navCounter = navCounter,
                 finished = finished, onNextChapter = { jumpToChapter(it) }, onFinishWork = finishWork,
+                progress = progress,
             )
             ReadingMode.Paged -> PagedReader(
                 chapters, styles, colors, s, position,
@@ -246,8 +247,8 @@ private fun ReaderBody(
             title = st.work.title,
             chapterTitle = chapters.getOrNull(position.chapter)?.title.orEmpty(),
             chapterLabel = stringResource(R.string.reader_chapter_of, position.chapter + 1, chapters.size),
-            percent = if (finished) 100 else (fraction(chapters, position) * 100).toInt(),
-            minutesLeft = minutesLeftInChapter(chapters, position),
+            percent = if (finished) 100 else (fraction(progress, position) * 100).toInt(),
+            minutesLeft = progress.minutesLeft(position.chapter, position.block, position.char),
             blockCount = chapters.getOrNull(position.chapter)?.blocks?.size ?: 1,
             block = position.block.coerceAtMost((chapters.getOrNull(position.chapter)?.blocks?.size ?: 1) - 1),
             onSeek = { b -> position = Position(position.chapter, b, 0) },
@@ -302,26 +303,14 @@ private fun ReaderBody(
     }
 }
 
-/** Remaining reading time in the current chapter (about 400 CJK characters a minute). */
-private fun minutesLeftInChapter(chapters: List<DisplayChapter>, p: Position): Int {
-    val ch = chapters.getOrNull(p.chapter) ?: return 0
-    val remaining = ch.blocks.drop(p.block.coerceAtMost(ch.blocks.size)).sumOf { it.text.length } - p.char
-    return ((remaining.coerceAtLeast(0) + 399) / 400)
-}
-
 @Composable
 fun chapterFormat(): (Int) -> String {
     val format = stringResource(R.string.reader_chapter_number)
     return remember(format) { { n: Int -> format.format(n) } }
 }
 
-private fun fraction(chapters: List<DisplayChapter>, p: Position): Float {
-    if (p.atEnd) return 1f
-    val total = chapters.sumOf { it.charCount }.coerceAtLeast(1)
-    val before = chapters.take(p.chapter).sumOf { it.charCount }
-    val inChapter = chapters.getOrNull(p.chapter)?.blocks?.take(p.block)?.sumOf { it.text.length } ?: 0
-    return ((before + inChapter + p.char).toFloat() / total).coerceIn(0f, 1f)
-}
+private fun fraction(index: io.github.cyarrow.ao3reader.reader.ProgressIndex, p: Position): Float =
+    index.fraction(p.chapter, p.block, p.char, p.atEnd)
 
 // ------------------------------------------------------------------------------------------ scroll
 
@@ -339,6 +328,7 @@ private fun ScrollReader(
     finished: Boolean,
     onNextChapter: (Int) -> Unit,
     onFinishWork: () -> Unit,
+    progress: io.github.cyarrow.ao3reader.reader.ProgressIndex,
 ) {
     // Flatten every chapter into one list for continuous scrolling; block index -1 is the chapter's end actions.
     val offsets = remember(chapters) { chapters.runningFold(0) { acc, c -> acc + c.blocks.size + 1 } }
@@ -372,7 +362,7 @@ private fun ScrollReader(
 
     val margin = s.horizontalMargin.dp
     Column(Modifier.fillMaxSize()) {
-        SelectionContainer(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f)) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -415,7 +405,7 @@ private fun ScrollReader(
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(12.dp))
-            Text(if (finished) stringResource(R.string.progress_finished) else "${(fraction(chapters, position) * 100).toInt()}%",
+            Text(if (finished) stringResource(R.string.progress_finished) else "${(fraction(progress, position) * 100).toInt()}%",
                 color = colors.secondary, fontSize = 11.sp)
             Spacer(Modifier.width(12.dp))
             Clock(colors, 11)
@@ -564,7 +554,7 @@ private fun PagedReader(
                                     onNextChapter = { onNextChapter(chapterIndex + 1) }, onFinishWork = onFinishWork,
                                 )
                             }
-                            else -> SelectionContainer { PageView(chapter, pageList[idx], styles, colors) }
+                            else -> PageView(chapter, pageList[idx], styles, colors)
                         }
                     }
                     Row(Modifier.height(footerH).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
