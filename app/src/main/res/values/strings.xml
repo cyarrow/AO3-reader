@@ -294,4 +294,18 @@
     <string name="toc_tab_chapters">Chapters</string>
     <string name="toc_tab_highlights">Highlights (%1$d)</string>
     <string name="highlights_empty">Long-press any paragraph to highlight it.</string>
+    <string name="appearance_title">App theme</string>
+    <string name="appearance_mode">Mode</string>
+    <string name="appearance_system">System</string>
+    <string name="appearance_light">Light</string>
+    <string name="appearance_dark">Dark</string>
+    <string name="appearance_accent">Theme color</string>
+    <string name="appearance_dynamic">Wallpaper colors</string>
+    <string name="appearance_dynamic_desc">Material You colors from your wallpaper</string>
+    <string name="accent_ao3red">AO3 red</string>
+    <string name="accent_forest">Forest</string>
+    <string name="accent_indigo">Indigo</string>
+    <string name="accent_wisteria">Wisteria</string>
+    <string name="accent_amber">Amber</string>
+    <string name="accent_rose">Rose</string>
 </resources>

@@ -16,6 +16,13 @@ enum class ReadingMode { Scroll, Paged }
 @Serializable
 enum class ReaderTheme { Light, Paper, Green, Dark, Black }
 
+/** App-wide (non-reader) appearance. */
+@Serializable
+enum class AppThemeMode { System, Light, Dark }
+
+@Serializable
+enum class AppAccent { Ao3Red, Forest, Indigo, Wisteria, Amber, Rose }
+
 @Serializable
 data class ReaderSettings(
     val mode: ReadingMode = ReadingMode.Scroll,
@@ -42,6 +49,10 @@ data class ReaderSettings(
     val pageAnimation: Boolean = true,
     /** Translation engine id: "mlkit" (on-device) or "deepl". */
     val translationEngine: String = "mlkit",
+    val appThemeMode: AppThemeMode = AppThemeMode.System,
+    val appAccent: AppAccent = AppAccent.Ao3Red,
+    /** Android 12+: take colors from the wallpaper (Material You) instead of [appAccent]. */
+    val dynamicColor: Boolean = false,
 )
 
 private val Context.readerStore by preferencesDataStore(name = "reader")

@@ -223,6 +223,40 @@ class ScreenshotTest {
         longPressAndHighlight("reader_highlight_paged")
     }
 
+    @Test fun appearanceSettings() {
+        compose.setContent {
+            AO3ReaderTheme(accent = io.github.cyarrow.ao3reader.data.AppAccent.Forest) {
+                io.github.cyarrow.ao3reader.ui.settings.SettingsScreen(
+                    settings = app.container.settings, updateManager = app.container.updateManager,
+                    onUpdateFound = {}, onBack = {}, account = app.container.account,
+                    appearanceSection = { io.github.cyarrow.ao3reader.ui.settings.AppearanceSettings(app.container.readerPrefs) },
+                )
+            }
+        }
+        settle()
+        compose.onRoot().captureRoboImage(File(out, "settings_appearance.png").path)
+    }
+
+    @Test fun homeAccents() {
+        app.container.library.saveProgress(1L, 1, 3, 0, 0.42f)
+        compose.setContent {
+            androidx.compose.foundation.layout.Row {
+                listOf(
+                    io.github.cyarrow.ao3reader.data.AppAccent.Indigo to false,
+                    io.github.cyarrow.ao3reader.data.AppAccent.Wisteria to true,
+                ).forEach { (accent, dark) ->
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                        AO3ReaderTheme(darkTheme = dark, accent = accent) {
+                            androidx.compose.material3.Surface { HomeScreen(app.container.library, {}, {}, {}, {}) }
+                        }
+                    }
+                }
+            }
+        }
+        settle()
+        compose.onRoot().captureRoboImage(File(out, "home_accents.png").path)
+    }
+
     @Test fun readerChrome() {
         settings { it.copy(mode = ReadingMode.Scroll, theme = ReaderTheme.Paper) }
         compose.setContent { AO3ReaderTheme { ReaderScreen(app.container, 1L, onBack = {}, onOpenFonts = {}) } }

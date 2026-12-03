@@ -47,6 +47,7 @@ fun SettingsScreen(
     onFonts: () -> Unit = {},
     onTranslateLab: () -> Unit = {},
     translationSection: (@Composable () -> Unit)? = null,
+    appearanceSection: (@Composable () -> Unit)? = null,
 ) {
     val scope = rememberCoroutineScope()
     val autoCheck by settings.autoCheckUpdates.collectAsState(initial = true)
@@ -89,6 +90,11 @@ fun SettingsScreen(
                         },
                     )
                 }
+                HorizontalDivider()
+            }
+            if (appearanceSection != null) {
+                SectionHeader(stringResource(R.string.appearance_title))
+                appearanceSection()
                 HorizontalDivider()
             }
             SectionHeader(stringResource(R.string.reader_appearance))

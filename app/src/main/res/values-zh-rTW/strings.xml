@@ -292,4 +292,18 @@
     <string name="toc_tab_chapters">目錄</string>
     <string name="toc_tab_highlights">畫線（%1$d）</string>
     <string name="highlights_empty">長按任一段落即可畫線。</string>
+    <string name="appearance_title">App 主題</string>
+    <string name="appearance_mode">模式</string>
+    <string name="appearance_system">跟隨系統</string>
+    <string name="appearance_light">淺色</string>
+    <string name="appearance_dark">深色</string>
+    <string name="appearance_accent">主題色</string>
+    <string name="appearance_dynamic">跟隨桌布配色</string>
+    <string name="appearance_dynamic_desc">使用 Android 的 Material You，依桌布自動配色</string>
+    <string name="accent_ao3red">AO3 紅</string>
+    <string name="accent_forest">墨綠</string>
+    <string name="accent_indigo">靛藍</string>
+    <string name="accent_wisteria">紫藤</string>
+    <string name="accent_amber">琥珀</string>
+    <string name="accent_rose">玫瑰</string>
 </resources>

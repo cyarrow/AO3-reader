@@ -71,7 +71,13 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null) handleIntent(intent)
 
         setContent {
-            AO3ReaderTheme {
+            val appearance by container.readerPrefs.settings.collectAsState(initial = io.github.cyarrow.ao3reader.data.ReaderSettings())
+            val dark = when (appearance.appThemeMode) {
+                io.github.cyarrow.ao3reader.data.AppThemeMode.System -> androidx.compose.foundation.isSystemInDarkTheme()
+                io.github.cyarrow.ao3reader.data.AppThemeMode.Light -> false
+                io.github.cyarrow.ao3reader.data.AppThemeMode.Dark -> true
+            }
+            AO3ReaderTheme(darkTheme = dark, accent = appearance.appAccent, dynamicColor = appearance.dynamicColor) {
                 val nav = rememberNavController()
                 var pendingUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
                 var autoChecked by rememberSaveable { mutableStateOf(false) }
@@ -94,6 +100,15 @@ class MainActivity : ComponentActivity() {
 
                 val backStack by nav.currentBackStackEntryAsState()
                 val route = backStack?.destination?.route
+                val view = androidx.compose.ui.platform.LocalView.current
+                androidx.compose.runtime.LaunchedEffect(dark, route) {
+                    // The reader manages its own bars; everywhere else icons follow the app's light/dark choice.
+                    if (route?.startsWith("reader") != true) {
+                        val controller = androidx.core.view.WindowCompat.getInsetsController(window, view)
+                        controller.isAppearanceLightStatusBars = !dark
+                        controller.isAppearanceLightNavigationBars = !dark
+                    }
+                }
                 val tabs = listOf(
                     Triple("home", R.string.tab_reading, Icons.AutoMirrored.Filled.MenuBook),
                     Triple("search", R.string.tab_search, Icons.Filled.Search),
@@ -214,6 +229,9 @@ class MainActivity : ComponentActivity() {
                             onLogin = { nav.navigate("login") },
                             onFonts = { nav.navigate("fonts") },
                             onTranslateLab = { nav.navigate("translate-lab") },
+                            appearanceSection = {
+                                io.github.cyarrow.ao3reader.ui.settings.AppearanceSettings(container.readerPrefs)
+                            },
                             translationSection = {
                                 io.github.cyarrow.ao3reader.ui.translate.TranslationSettings(
                                     container, onGlossaries = { nav.navigate("glossaries") }, onLab = { nav.navigate("translate-lab") },
