@@ -127,7 +127,7 @@ fun TranslateLabScreen(container: AppContainer, onBack: () -> Unit) {
                 LabResult(baselineLabel, traditional(out), millis = System.currentTimeMillis() - t0, baseline = true)
             }.getOrElse { LabResult(baselineLabel, "", error = it.message, baseline = true) }.let { rows += it; results = rows.toList() }
 
-            for (style in PlaceholderStyle.entries) {
+            for (style in PlaceholderStyle.entries.filter { it != PlaceholderStyle.Xml }) {
                 val row = runCatching {
                     val t0 = System.currentTimeMillis()
                     val protected = GlossaryEngine.protect(source, glossary, style)

@@ -44,8 +44,6 @@ class TranslationRepository(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val inflight = HashMap<String, Deferred<ChapterTranslation>>()
 
-    /** Placeholder shape chosen from the on-device test: reads like a name, so grammar around it stays natural. */
-    private val style = PlaceholderStyle.Letters
 
     fun engine(id: String): TranslationEngine = engines[id] ?: engines.getValue("mlkit")
 
@@ -86,13 +84,18 @@ class TranslationRepository(
         val entries = glossary.entriesFor(work.fandoms)
         val conv = converter()
         val engine = engine(engineId)
+        // ML Kit: ZQX1-style tokens (picked from the on-device test). DeepL: XML tags it keeps verbatim.
+        val style = engine.placeholderStyle
+        val xml = style == PlaceholderStyle.Xml
 
         // One flat list so the engine can batch: title, then every block of the chapter.
         // Translate only the title part of "Chapter 3: Title"; the chapter number is rendered by the app.
         val heading = io.github.cyarrow.ao3reader.reader.parseChapterHeading(ch.title)
         val sections = listOf(listOf(Block(Block.Kind.Paragraph, heading.title)), ch.summary, ch.notes, ch.body, ch.endNotes)
         val texts = sections.flatten().map { it.text }
-        val protectedTexts = texts.map { if (it.isBlank()) null else GlossaryEngine.protect(it, entries, style) }
+        val protectedTexts = texts.map {
+            if (it.isBlank()) null else GlossaryEngine.protect(if (xml) GlossaryEngine.escapeXml(it) else it, entries, style)
+        }
         val toSend = protectedTexts.mapNotNull { it?.text }
         val translated = if (toSend.isEmpty()) emptyList() else engine.translate(toSend)
 
@@ -100,7 +103,8 @@ class TranslationRepository(
         val results = protectedTexts.map { p ->
             if (p == null) "" else {
                 val raw = translated.getOrElse(k++) { "" }
-                GlossaryEngine.tidySpacing(GlossaryEngine.postFix(p.restore(conv.toTraditional(raw, taiwan)).text, entries))
+                val restored = p.restore(conv.toTraditional(raw, taiwan)).text
+                GlossaryEngine.tidySpacing(GlossaryEngine.postFix(if (xml) GlossaryEngine.unescapeXml(restored) else restored, entries))
             }
         }
         var i = 0

@@ -15,7 +15,10 @@ enum class PlaceholderStyle(val label: String) {
     Curly("{1}"),
     Hash("#1#"),
     Letters("ZQX1"),
-    Underscore("__1__");
+    Underscore("__1__"),
+
+    /** XML tag for engines with tag handling (DeepL): kept verbatim and placed naturally in the sentence. */
+    Xml("<x i=\"1\"/>");
 
     fun token(n: Int): String = when (this) {
         DoubleBracket -> "⟦$n⟧"
@@ -24,6 +27,7 @@ enum class PlaceholderStyle(val label: String) {
         Hash -> "#$n#"
         Letters -> "ZQX$n"
         Underscore -> "__${n}__"
+        Xml -> "<x i=\"$n\"/>"
     }
 
     /** Tolerant pattern for finding the token after translation (spaces or full-width variants may appear). */
@@ -34,6 +38,7 @@ enum class PlaceholderStyle(val label: String) {
         Hash -> Regex("""[#＃]\s*$n\s*[#＃]""")
         Letters -> Regex("""(?i)Z\s*Q\s*X\s*$n(?!\d)""")
         Underscore -> Regex("""_{1,2}\s*$n\s*_{1,2}""")
+        Xml -> Regex("""<x\s+i\s*=\s*"$n"\s*/?>(\s*</x>)?""")
     }
 }
 
@@ -90,6 +95,12 @@ object GlossaryEngine {
 
     /** Removes spaces left between Chinese characters (names restored where English had spaces around them). */
     fun tidySpacing(text: String): String = cjkGap.replace(text, "")
+
+    /** Escapes text for engines that parse XML (so story text with < or & is never taken for markup). */
+    fun escapeXml(text: String): String = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    fun unescapeXml(text: String): String =
+        text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 
     /** Applies CJK-side fixes such as "熙勝" -> "羲承" after translation. */
     fun postFix(text: String, entries: List<GlossaryEntry>): String =
