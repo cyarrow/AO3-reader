@@ -49,6 +49,24 @@ class DeepLEngineTest {
         assertEquals("x", fields["ignore_tags"])
     }
 
+    @Test fun rejectedOnEveryHostIsAKeyError() {
+        val engine = DeepLEngine(client("nowhere.example")) { "bad-key" }
+        val e = runCatching { runBlocking { engine.translate(listOf("hi")) } }.exceptionOrNull()
+        assertTrue(e is TranslationError.KeyRejected)
+        assertEquals(listOf("api.deepl.com", "api-free.deepl.com"), (e as TranslationError.KeyRejected).hosts)
+    }
+
+    @Test fun readsUsage() = runBlocking {
+        val usageClient = OkHttpClient.Builder().addInterceptor { chain ->
+            val req = chain.request()
+            val ok = req.url.host == "api-free.deepl.com" && req.url.encodedPath == "/v2/usage"
+            Response.Builder().request(req).protocol(Protocol.HTTP_1_1).code(if (ok) 200 else 403).message("x")
+                .body((if (ok) "{\"character_count\":1234,\"character_limit\":1000000}" else "{}").toResponseBody("application/json".toMediaType()))
+                .build()
+        }.build()
+        assertEquals(1234L to 1_000_000L, DeepLEngine(usageClient) { "k" }.usage())
+    }
+
     @Test fun xmlPlaceholdersProtectAndRestore() {
         val entries = GlossaryEngine.parse("Heeseung = 李羲承\nJake = 沈載倫")
         val escaped = GlossaryEngine.escapeXml("Heeseung & Jake <3")

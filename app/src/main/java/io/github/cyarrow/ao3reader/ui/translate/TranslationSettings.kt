@@ -75,9 +75,29 @@ fun TranslationSettings(container: AppContainer, onGlossaries: () -> Unit, onLab
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(onClick = { container.deeplKey.write(key.trim().ifEmpty { null }); saved = true }) {
-                Text(stringResource(if (saved) R.string.saved else R.string.action_save))
+            var checking by remember { mutableStateOf(false) }
+            var result by remember { mutableStateOf<String?>(null) }
+            var failure by remember { mutableStateOf<Throwable?>(null) }
+            val usageFormat = stringResource(R.string.deepl_usage)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = { container.deeplKey.write(key.trim().ifEmpty { null }); saved = true }) {
+                    Text(stringResource(if (saved) R.string.saved else R.string.action_save))
+                }
+                TextButton(enabled = !checking, onClick = {
+                    container.deeplKey.write(key.trim().ifEmpty { null }); saved = true
+                    checking = true; result = null; failure = null
+                    scope.launch {
+                        val engine = container.translations.engine("deepl") as io.github.cyarrow.ao3reader.translate.DeepLEngine
+                        runCatching { engine.usage() }
+                            .onSuccess { (used, limit) -> result = usageFormat.format("%,d".format(used), "%,d".format(limit)) }
+                            .onFailure { failure = it }
+                        checking = false
+                    }
+                }) { Text(stringResource(if (checking) R.string.deepl_checking else R.string.deepl_test)) }
             }
+            result?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
+            failure?.let { Text(io.github.cyarrow.ao3reader.ui.common.errorMessage(it), color = MaterialTheme.colorScheme.error,
+                style = MaterialTheme.typography.bodyMedium) }
         }
     }
     ListItem(

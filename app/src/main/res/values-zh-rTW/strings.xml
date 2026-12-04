@@ -306,4 +306,11 @@
     <string name="accent_wisteria">紫藤</string>
     <string name="accent_amber">琥珀</string>
     <string name="accent_rose">玫瑰</string>
+    <string name="error_deepl_key">DeepL 拒絕了這把金鑰（試過 %1$s）。請確認金鑰完整貼上、前後沒有多餘的字。</string>
+    <string name="error_deepl_quota">本月的 DeepL 額度用完了，可以先切回手機內建引擎。</string>
+    <string name="error_deepl_rate">DeepL 暫時忙碌，請稍後再試。</string>
+    <string name="error_deepl_http">DeepL 錯誤 %1$d：%2$s</string>
+    <string name="deepl_test">測試金鑰</string>
+    <string name="deepl_checking">檢查中…</string>
+    <string name="deepl_usage">金鑰可以用。本月已用 %1$s／%2$s 字元。</string>
 </resources>

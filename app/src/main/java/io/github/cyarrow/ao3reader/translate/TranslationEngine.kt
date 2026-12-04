@@ -35,6 +35,16 @@ class MlKitEngine(private val translator: () -> MlKitTranslator) : TranslationEn
         paragraphs.map { if (it.isBlank()) it else translator().translate(it) }
 }
 
+/** Translation failures with a specific, user-facing reason (not shown as a generic network error). */
+sealed class TranslationError(message: String) : Exception(message) {
+    class NoKey : TranslationError("No DeepL key")
+    /** Every host refused the key: it is wrong, incomplete, or not activated yet. */
+    class KeyRejected(val hosts: List<String>) : TranslationError("DeepL rejected the key on ${hosts.joinToString()}")
+    class QuotaExceeded : TranslationError("DeepL quota used up")
+    class RateLimited : TranslationError("DeepL rate limited")
+    class Http(val code: Int, val detail: String) : TranslationError("DeepL HTTP $code $detail")
+}
+
 /** DeepL REST API. Free keys end with ":fx" and use the api-free host. */
 class DeepLEngine(private val client: OkHttpClient, private val apiKey: () -> String?) : TranslationEngine {
     override val id = "deepl"
@@ -46,30 +56,58 @@ class DeepLEngine(private val client: OkHttpClient, private val apiKey: () -> St
 
     override suspend fun translate(paragraphs: List<String>): List<String> = withContext(Dispatchers.IO) {
         val key = apiKey()?.trim().orEmpty()
-        if (key.isEmpty()) throw IOException("DeepL key not set")
-        val preferred = if (key.endsWith(":fx")) FREE_HOST else PRO_HOST
-        val hosts = listOfNotNull(workingHost, preferred, if (preferred == FREE_HOST) PRO_HOST else FREE_HOST).distinct()
+        if (key.isEmpty()) throw TranslationError.NoKey()
         val out = ArrayList<String>(paragraphs.size)
         // DeepL accepts up to 50 texts per request.
-        for (batch in paragraphs.chunked(50)) {
-            var lastError: IOException? = null
-            var done = false
-            for (host in hosts) {
-                if (done) break
-                try {
-                    out += request(host, key, batch)
-                    workingHost = host
-                    done = true
-                } catch (e: WrongEndpoint) {
-                    lastError = IOException("DeepL rejected the key (403)")
-                }
-            }
-            if (!done) throw lastError ?: IOException("DeepL request failed")
-        }
+        for (batch in paragraphs.chunked(50)) out += onWorkingHost(key) { host -> request(host, key, batch) }
         out
     }
 
     private class WrongEndpoint : IOException()
+
+    private fun hostsFor(key: String): List<String> {
+        val preferred = if (key.endsWith(":fx")) FREE_HOST else PRO_HOST
+        return listOfNotNull(workingHost, preferred, if (preferred == FREE_HOST) PRO_HOST else FREE_HOST).distinct()
+    }
+
+    /** Runs [call] on the remembered host, else tries each host; a 403 means "try the other one". */
+    private fun <T> onWorkingHost(key: String, call: (String) -> T): T {
+        val hosts = hostsFor(key)
+        for (host in hosts) {
+            try {
+                return call(host).also { workingHost = host }
+            } catch (_: WrongEndpoint) {
+            }
+        }
+        throw TranslationError.KeyRejected(hosts.map { it.removePrefix("https://") })
+    }
+
+    /** Characters used and allowed this billing period; also a quick way to check the key works. */
+    suspend fun usage(): Pair<Long, Long> = withContext(Dispatchers.IO) {
+        val key = apiKey()?.trim().orEmpty()
+        if (key.isEmpty()) throw TranslationError.NoKey()
+        onWorkingHost(key) { host ->
+            val request = Request.Builder().url("$host/v2/usage").header("Authorization", "DeepL-Auth-Key $key").get().build()
+            client.newCall(request).execute().use { resp ->
+                check(resp)
+                val json = Json.parseToJsonElement(resp.body.string()) as JsonObject
+                (json["character_count"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L) to
+                    (json["character_limit"]?.jsonPrimitive?.content?.toLongOrNull() ?: 0L)
+            }
+        }
+    }
+
+    private fun check(resp: okhttp3.Response) {
+        when (resp.code) {
+            403 -> throw WrongEndpoint()
+            456 -> throw TranslationError.QuotaExceeded()
+            429 -> throw TranslationError.RateLimited()
+        }
+        if (!resp.isSuccessful) {
+            val detail = runCatching { resp.peekBody(300).string() }.getOrDefault("")
+            throw TranslationError.Http(resp.code, detail)
+        }
+    }
 
     /** One request; a 403 may mean "this key belongs to the other host", so the caller tries the next host. */
     private fun request(host: String, key: String, batch: List<String>): List<String> {
@@ -86,12 +124,7 @@ class DeepLEngine(private val client: OkHttpClient, private val apiKey: () -> St
             .header("Authorization", "DeepL-Auth-Key $key")
             .post(body).build()
         client.newCall(request).execute().use { resp ->
-            when (resp.code) {
-                403 -> throw WrongEndpoint()
-                456 -> throw IOException("DeepL monthly quota used up (456)")
-                429 -> throw IOException("DeepL is rate limiting, try again shortly (429)")
-            }
-            if (!resp.isSuccessful) throw IOException("DeepL HTTP ${resp.code}")
+            check(resp)
             val json = Json.parseToJsonElement(resp.body.string()) as JsonObject
             val translations = json["translations"] as JsonArray
             return translations.map { (it as JsonObject)["text"]!!.jsonPrimitive.content }

@@ -308,4 +308,11 @@
     <string name="accent_wisteria">Wisteria</string>
     <string name="accent_amber">Amber</string>
     <string name="accent_rose">Rose</string>
+    <string name="error_deepl_key">DeepL rejected the key (tried %1$s). Check that the whole key was pasted, with no extra spaces.</string>
+    <string name="error_deepl_quota">This month\'s DeepL quota is used up. Switch to the on-device engine for now.</string>
+    <string name="error_deepl_rate">DeepL is busy. Wait a moment and try again.</string>
+    <string name="error_deepl_http">DeepL error %1$d: %2$s</string>
+    <string name="deepl_test">Test key</string>
+    <string name="deepl_checking">Checking…</string>
+    <string name="deepl_usage">Key works. Used %1$s of %2$s characters this month.</string>
 </resources>
