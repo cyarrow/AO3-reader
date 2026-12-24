@@ -21,20 +21,28 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.OpenInBrowser
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -50,17 +58,19 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.cyarrow.ao3reader.AppContainer
 import io.github.cyarrow.ao3reader.R
 import io.github.cyarrow.ao3reader.ao3.Ao3Client
+import io.github.cyarrow.ao3reader.ao3.SearchQuery
 import io.github.cyarrow.ao3reader.ao3.Work
 import io.github.cyarrow.ao3reader.ao3.WorkSummary
 import io.github.cyarrow.ao3reader.data.ConvertMode
 import io.github.cyarrow.ao3reader.reader.WorkConversion
 import io.github.cyarrow.ao3reader.reader.chapterListTitle
-import io.github.cyarrow.ao3reader.ui.reader.chapterFormat
 import io.github.cyarrow.ao3reader.reader.textSample
 import io.github.cyarrow.ao3reader.ui.common.RatingBadge
 import io.github.cyarrow.ao3reader.ui.common.TagChip
 import io.github.cyarrow.ao3reader.ui.common.errorMessage
 import io.github.cyarrow.ao3reader.ui.common.formatCount
+import io.github.cyarrow.ao3reader.ui.reader.chapterFormat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -92,7 +102,7 @@ class WorkViewModel(private val container: AppContainer, private val id: Long) :
                 val shown = convert(work)
                 container.library.update(id) { it?.copy(title = shown.title) }
                 _state.update { it.copy(work = shown, raw = work, loading = false) }
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(loading = false, error = e) }
@@ -118,7 +128,7 @@ fun WorkScreen(
     id: Long,
     onBack: () -> Unit,
     onRead: (chapter: Int?) -> Unit,
-    onSearch: (io.github.cyarrow.ao3reader.ao3.SearchQuery) -> Unit = {},
+    onSearch: (SearchQuery) -> Unit = {},
 ) {
     val vm: WorkViewModel = viewModel(key = "work-$id") { WorkViewModel(container, id) }
     val state by vm.state.collectAsState()
@@ -156,7 +166,7 @@ fun WorkScreen(
                             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
                             maxLines = 1, overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.clickable(enabled = fandomList.isNotEmpty()) {
-                                onSearch(io.github.cyarrow.ao3reader.ao3.SearchQuery(fandoms = fandomList.first(), sort = io.github.cyarrow.ao3reader.ao3.SearchQuery.Sort.Updated))
+                                onSearch(SearchQuery(fandoms = fandomList.first(), sort = SearchQuery.Sort.Updated))
                             },
                         )
                     }
@@ -210,7 +220,7 @@ fun WorkScreen(
                     val warnings = (work?.warnings ?: summary?.warnings).orEmpty()
                     if (tags.isNotEmpty() || chars.isNotEmpty() || free.isNotEmpty() || warnings.isNotEmpty()) {
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            val base = io.github.cyarrow.ao3reader.ao3.SearchQuery(sort = io.github.cyarrow.ao3reader.ao3.SearchQuery.Sort.Kudos)
+                            val base = SearchQuery(sort = SearchQuery.Sort.Kudos)
                             warnings.forEach { TagChip(it) }
                             val raw = state.raw
                             fun orig(list: List<String>?, i: Int, shown: String) = list?.getOrNull(i) ?: shown
@@ -272,10 +282,10 @@ fun WorkScreen(
 /** Kudos, bookmark and Marked for Later, shown when logged in. */
 @Composable
 private fun AccountActions(container: AppContainer, id: Long) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    var message by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
-    var busy by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-    var showBookmark by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    var message by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var showBookmark by remember { mutableStateOf(false) }
     val kudosDone = stringResource(R.string.action_kudos_done)
     val laterDone = stringResource(R.string.action_later_done)
     val bookmarkDone = stringResource(R.string.action_bookmark_done)
@@ -285,43 +295,43 @@ private fun AccountActions(container: AppContainer, id: Long) {
         if (busy) return
         busy = true
         scope.launch {
-            message = try { block() ?: done } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { failed.format(e.message.orEmpty()) }
+            message = try { block() ?: done } catch (e: CancellationException) { throw e } catch (e: Exception) { failed.format(e.message.orEmpty()) }
             busy = false
         }
     }
 
     Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        androidx.compose.material3.FilledTonalButton(onClick = { run(kudosDone) { container.account.kudos(id) } }, enabled = !busy,
+        FilledTonalButton(onClick = { run(kudosDone) { container.account.kudos(id) } }, enabled = !busy,
             modifier = Modifier.weight(1f)) { Text("♥ Kudos", maxLines = 1) }
-        androidx.compose.material3.FilledTonalButton(onClick = { showBookmark = true }, enabled = !busy,
+        FilledTonalButton(onClick = { showBookmark = true }, enabled = !busy,
             modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_bookmark), maxLines = 1) }
-        androidx.compose.material3.FilledTonalButton(onClick = { run(laterDone) { container.account.markForLater(id); null } }, enabled = !busy,
+        FilledTonalButton(onClick = { run(laterDone) { container.account.markForLater(id); null } }, enabled = !busy,
             modifier = Modifier.weight(1f)) { Text(stringResource(R.string.action_later), maxLines = 1) }
     }
     message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(bottom = 8.dp)) }
 
     if (showBookmark) {
-        var notes by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
-        var private by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
-        androidx.compose.material3.AlertDialog(
+        var notes by remember { mutableStateOf("") }
+        var private by remember { mutableStateOf(false) }
+        AlertDialog(
             onDismissRequest = { showBookmark = false },
             title = { Text(stringResource(R.string.action_bookmark)) },
             text = {
                 Column {
-                    androidx.compose.material3.OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.action_bookmark_notes)) }, minLines = 2)
+                    OutlinedTextField(notes, { notes = it }, label = { Text(stringResource(R.string.action_bookmark_notes)) }, minLines = 2)
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).clickable { private = !private }) {
-                        androidx.compose.material3.Checkbox(private, { private = it })
+                        Checkbox(private, { private = it })
                         Text(stringResource(R.string.action_bookmark_private))
                     }
                 }
             },
             confirmButton = {
-                androidx.compose.material3.TextButton(onClick = {
+                TextButton(onClick = {
                     showBookmark = false
                     run(bookmarkDone) { container.account.bookmark(id, notes, private) }
                 }) { Text(stringResource(R.string.action_save)) }
             },
-            dismissButton = { androidx.compose.material3.TextButton(onClick = { showBookmark = false }) { Text(stringResource(R.string.cancel)) } },
+            dismissButton = { TextButton(onClick = { showBookmark = false }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }

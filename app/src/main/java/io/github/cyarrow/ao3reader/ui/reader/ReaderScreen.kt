@@ -1,18 +1,22 @@
 package io.github.cyarrow.ao3reader.ui.reader
 
 import android.app.Activity
+import android.text.format.DateFormat
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -30,15 +34,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -46,14 +51,16 @@ import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TextFields
+import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -71,10 +78,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.animation.core.tween
-import io.github.cyarrow.ao3reader.ui.motion.Motion
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -96,17 +102,21 @@ import io.github.cyarrow.ao3reader.data.ReaderSettings
 import io.github.cyarrow.ao3reader.data.ReadingMode
 import io.github.cyarrow.ao3reader.reader.DisplayChapter
 import io.github.cyarrow.ao3reader.reader.DisplayLabels
+import io.github.cyarrow.ao3reader.reader.DisplayTranslation
 import io.github.cyarrow.ao3reader.reader.Page
 import io.github.cyarrow.ao3reader.reader.Paginator
+import io.github.cyarrow.ao3reader.reader.ProgressIndex
 import io.github.cyarrow.ao3reader.reader.buildDisplay
 import io.github.cyarrow.ao3reader.reader.indexOfPosition
+import io.github.cyarrow.ao3reader.translate.TranslationMode
 import io.github.cyarrow.ao3reader.ui.common.errorMessage
+import io.github.cyarrow.ao3reader.ui.motion.Motion
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Date
 
 /** Reading position: chapter, display block within the chapter, and character offset in that block. */
 /** [atEnd] is true once the reader has reached the very end of the work (counts as 100%). */
@@ -122,17 +132,17 @@ fun ReaderScreen(container: AppContainer, workId: Long, onBack: () -> Unit, onOp
 
     Box(Modifier.fillMaxSize().background(colors.background)) {
         when (val st = state) {
-            ReaderState.Loading -> CenterMessage(colors) {
+            ReaderState.Loading -> CenterMessage {
                 CircularProgressIndicator(color = colors.accent)
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.reader_loading), color = colors.secondary)
             }
-            is ReaderState.Failed -> CenterMessage(colors) {
+            is ReaderState.Failed -> CenterMessage {
                 Text(errorMessage(st.error), color = colors.text, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { vm.load() }) { Text(stringResource(R.string.retry)) }
             }
-            is ReaderState.Ready -> androidx.compose.material3.MaterialTheme(colorScheme = colors.materialScheme()) {
+            is ReaderState.Ready -> MaterialTheme(colorScheme = colors.materialScheme()) {
                 ReaderBody(container, vm, st, s, colors, onBack, onOpenFonts)
             }
         }
@@ -140,7 +150,7 @@ fun ReaderScreen(container: AppContainer, workId: Long, onBack: () -> Unit, onOp
 }
 
 @Composable
-private fun CenterMessage(colors: ReaderColors, content: @Composable () -> Unit) {
+private fun CenterMessage(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -167,7 +177,22 @@ private fun ReaderBody(
         chapterNumber = chapterFormat(),
         downloading = stringResource(R.string.reader_downloading_rest),
     )
-    val chapters = remember(st.version, s.showNotes) { buildDisplay(st.work, s.showNotes, labels) }
+    val entriesAll by container.library.entries.collectAsState()
+    val translationMode = entriesAll[st.work.id]?.translation ?: TranslationMode.Off
+    val translationsMap by vm.translations.collectAsState()
+    val displayTranslation = if (translationMode == TranslationMode.Off) null
+        else DisplayTranslation(translationMode, translationsMap, colors.secondary)
+    val allHighlights by container.highlights.all.collectAsState()
+    val workHighlights = remember(allHighlights, st.work.id) { allHighlights.filter { it.workId == st.work.id } }
+    val chapters = remember(st.version, s.showNotes, translationMode, translationsMap, colors, workHighlights) {
+        buildDisplay(st.work, s.showNotes, labels, displayTranslation, workHighlights, if (colors.isDark) 0.32f else 0.45f)
+    }
+    // Long-press target for the highlight panel: chapter and display block index.
+    var highlightTarget by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val onLongPressBlock = { ch: Int, block: Int ->
+        if (chapters.getOrNull(ch)?.blocks?.getOrNull(block)?.ref != null) highlightTarget = ch to block
+    }
+    val progress = remember(chapters) { ProgressIndex(chapters) }
     val installed by container.fonts.installed.collectAsState()
     val family = remember(s.fontId, s.fontWeight, installed) { container.fonts.family(s.fontId, s.fontWeight) }
     val density = LocalDensity.current
@@ -184,10 +209,10 @@ private fun ReaderBody(
 
     // Persist position (debounced) and on leaving.
     LaunchedEffect(Unit) {
-        snapshotFlow { position }.debounce(600).collect { p -> vm.saveProgress(p.chapter, p.block, p.char, fraction(chapters, p)) }
+        snapshotFlow { position }.debounce(600).collect { p -> vm.saveProgress(p.chapter, p.block, p.char, fraction(progress, p)) }
     }
     DisposableEffect(Unit) {
-        onDispose { vm.saveProgress(position.chapter, position.block, position.char, fraction(chapters, position)) }
+        onDispose { vm.saveProgress(position.chapter, position.block, position.char, fraction(progress, position)) }
     }
 
     SystemBars(chromeVisible, colors.isDark)
@@ -200,8 +225,11 @@ private fun ReaderBody(
     var navCounter by remember { mutableIntStateOf(0) }
     VolumeKeys(s.volumeKeys) { forward -> navRequest = if (forward) 1 else -1; navCounter++ }
 
-    val entries by container.library.entries.collectAsState()
-    val finished = entries[st.work.id]?.finished == true
+    val finished = entriesAll[st.work.id]?.finished == true
+    LaunchedEffect(translationMode, position.chapter, st.partial) {
+        if (translationMode != TranslationMode.Off) vm.ensureTranslated(position.chapter)
+    }
+    var showTranslate by remember { mutableStateOf(false) }
     val finishWork = {
         position = position.copy(atEnd = true)
         container.library.markFinished(st.work.id, true)
@@ -217,6 +245,7 @@ private fun ReaderBody(
                 onTap = toggleChrome,
                 navRequest = navRequest, navCounter = navCounter,
                 finished = finished, onNextChapter = { jumpToChapter(it) }, onFinishWork = finishWork,
+                progress = progress, onLongPressBlock = onLongPressBlock,
             )
             ReadingMode.Paged -> PagedReader(
                 chapters, styles, colors, s, position,
@@ -224,6 +253,7 @@ private fun ReaderBody(
                 onTap = toggleChrome,
                 navRequest = navRequest, navCounter = navCounter,
                 finished = finished, onNextChapter = { jumpToChapter(it) }, onFinishWork = finishWork,
+                onLongPressBlock = onLongPressBlock,
             )
         }
 
@@ -233,8 +263,8 @@ private fun ReaderBody(
             title = st.work.title,
             chapterTitle = chapters.getOrNull(position.chapter)?.title.orEmpty(),
             chapterLabel = stringResource(R.string.reader_chapter_of, position.chapter + 1, chapters.size),
-            percent = if (finished) 100 else (fraction(chapters, position) * 100).toInt(),
-            minutesLeft = minutesLeftInChapter(chapters, position),
+            percent = if (finished) 100 else (fraction(progress, position) * 100).toInt(),
+            minutesLeft = progress.minutesLeft(position.chapter, position.block, position.char),
             blockCount = chapters.getOrNull(position.chapter)?.blocks?.size ?: 1,
             block = position.block.coerceAtMost((chapters.getOrNull(position.chapter)?.blocks?.size ?: 1) - 1),
             onSeek = { b -> position = Position(position.chapter, b, 0) },
@@ -246,7 +276,24 @@ private fun ReaderBody(
             onNext = { jumpToChapter(position.chapter + 1) },
             onToc = { showToc = true },
             onSettings = { showSettings = true; chromeVisible = false },
+            onTranslate = { showTranslate = true; chromeVisible = false },
+            translating = translationMode != TranslationMode.Off,
         )
+        // Small status pill while the current chapter is being translated.
+        val translatingNow by vm.translating.collectAsState()
+        AnimatedVisibility(
+            visible = translationMode != TranslationMode.Off && position.chapter in translatingNow && position.chapter !in translationsMap,
+            enter = fadeIn(Motion.enter(Motion.Standard)), exit = fadeOut(Motion.exit(Motion.Fast)),
+            modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 12.dp),
+        ) {
+            Surface(shape = RoundedCornerShape(20.dp), color = colors.text.copy(alpha = 0.85f)) {
+                Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = colors.background)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.translate_in_progress), color = colors.background, fontSize = 13.sp)
+                }
+            }
+        }
 
         val hintScope = rememberCoroutineScope()
         AnimatedVisibility(
@@ -254,26 +301,49 @@ private fun ReaderBody(
             enter = fadeIn(Motion.enter(Motion.Standard)),
             exit = fadeOut(Motion.exit(Motion.Fast)),
         ) {
-            TapHint(colors) { hintScope.launch { container.readerPrefs.update { it.copy(tapHintShown = true) } } }
+            TapHint { hintScope.launch { container.readerPrefs.update { it.copy(tapHintShown = true) } } }
         }
     }
 
     if (showToc) {
-        TocSheet(chapters, position.chapter, colors, onSelect = { jumpToChapter(it); showToc = false; chromeVisible = false }) {
+        TocSheet(
+            chapters, position.chapter, colors,
+            onSelect = { jumpToChapter(it); showToc = false; chromeVisible = false },
+            highlights = workHighlights,
+            onSelectHighlight = { h ->
+                val block = chapters.getOrNull(h.chapter)?.blocks?.indexOfFirst { it.ref == h.ref } ?: -1
+                position = Position(h.chapter, block.coerceAtLeast(0), 0)
+                showToc = false; chromeVisible = false
+            },
+        ) {
             showToc = false
         }
+    }
+    highlightTarget?.let { (ch, blockIndex) ->
+        val block = chapters.getOrNull(ch)?.blocks?.getOrNull(blockIndex)
+        val ref = block?.ref
+        val source = ref?.let { r ->
+            val c = st.work.chapters.getOrNull(ch)
+            when (r.section) {
+                "summary" -> c?.summary
+                "notes" -> c?.notes
+                "endNotes" -> c?.endNotes
+                else -> c?.body
+            }?.getOrNull(r.index)?.text
+        }
+        if (ref == null || source == null) highlightTarget = null
+        else HighlightSheet(
+            container.highlights, st.work.id, ch, ref, source,
+            workHighlights.filter { it.chapter == ch && it.ref == ref }, colors,
+        ) { highlightTarget = null }
+    }
+    if (showTranslate) {
+        TranslateSheet(container, vm, st.work, position.chapter, translationMode, colors) { showTranslate = false }
     }
     if (showSettings) {
         ReaderSettingsSheet(container, s, st, colors, onWorkConvert = vm::setWorkConvert, onGlobalConvertChanged = vm::applyConversion,
             onOpenFonts = { showSettings = false; onOpenFonts() }) { showSettings = false }
     }
-}
-
-/** Remaining reading time in the current chapter (about 400 CJK characters a minute). */
-private fun minutesLeftInChapter(chapters: List<DisplayChapter>, p: Position): Int {
-    val ch = chapters.getOrNull(p.chapter) ?: return 0
-    val remaining = ch.blocks.drop(p.block.coerceAtMost(ch.blocks.size)).sumOf { it.text.length } - p.char
-    return ((remaining.coerceAtLeast(0) + 399) / 400)
 }
 
 @Composable
@@ -282,13 +352,8 @@ fun chapterFormat(): (Int) -> String {
     return remember(format) { { n: Int -> format.format(n) } }
 }
 
-private fun fraction(chapters: List<DisplayChapter>, p: Position): Float {
-    if (p.atEnd) return 1f
-    val total = chapters.sumOf { it.charCount }.coerceAtLeast(1)
-    val before = chapters.take(p.chapter).sumOf { it.charCount }
-    val inChapter = chapters.getOrNull(p.chapter)?.blocks?.take(p.block)?.sumOf { it.text.length } ?: 0
-    return ((before + inChapter + p.char).toFloat() / total).coerceIn(0f, 1f)
-}
+private fun fraction(index: ProgressIndex, p: Position): Float =
+    index.fraction(p.chapter, p.block, p.char, p.atEnd)
 
 // ------------------------------------------------------------------------------------------ scroll
 
@@ -306,6 +371,8 @@ private fun ScrollReader(
     finished: Boolean,
     onNextChapter: (Int) -> Unit,
     onFinishWork: () -> Unit,
+    progress: ProgressIndex,
+    onLongPressBlock: (Int, Int) -> Unit = { _, _ -> },
 ) {
     // Flatten every chapter into one list for continuous scrolling; block index -1 is the chapter's end actions.
     val offsets = remember(chapters) { chapters.runningFold(0) { acc, c -> acc + c.blocks.size + 1 } }
@@ -339,7 +406,7 @@ private fun ScrollReader(
 
     val margin = s.horizontalMargin.dp
     Column(Modifier.fillMaxSize()) {
-        SelectionContainer(Modifier.weight(1f)) {
+        Box(Modifier.weight(1f)) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier
@@ -351,6 +418,13 @@ private fun ScrollReader(
                         detectTapGestures(
                             onPress = { wasScrolling = listState.isScrollInProgress },
                             onTap = { if (!wasScrolling) onTap() },
+                            onLongPress = { offset ->
+                                // Item offsets are measured from the viewport start (after the top content padding).
+                                val y = offset.y.toInt() + listState.layoutInfo.viewportStartOffset
+                                val hit = listState.layoutInfo.visibleItemsInfo.firstOrNull { y >= it.offset && y < it.offset + it.size }
+                                val (ch, block) = hit?.let { items.getOrNull(it.index) } ?: return@detectTapGestures
+                                if (block >= 0) onLongPressBlock(ch, block)
+                            },
                         )
                     },
                 contentPadding = PaddingValues(start = margin, end = margin, top = 40.dp, bottom = 96.dp),
@@ -382,7 +456,7 @@ private fun ScrollReader(
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
             )
             Spacer(Modifier.width(12.dp))
-            Text(if (finished) stringResource(R.string.progress_finished) else "${(fraction(chapters, position) * 100).toInt()}%",
+            Text(if (finished) stringResource(R.string.progress_finished) else "${(fraction(progress, position) * 100).toInt()}%",
                 color = colors.secondary, fontSize = 11.sp)
             Spacer(Modifier.width(12.dp))
             Clock(colors, 11)
@@ -406,6 +480,7 @@ private fun PagedReader(
     finished: Boolean,
     onNextChapter: (Int) -> Unit,
     onFinishWork: () -> Unit,
+    onLongPressBlock: (Int, Int) -> Unit = { _, _ -> },
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 0)
     val density = LocalDensity.current
@@ -498,20 +573,29 @@ private fun PagedReader(
                 key = { it },
             ) { page ->
                 val idx = page - lead
+                val sliceBounds = remember(idx, pageList) { mutableMapOf<Int, IntRange>() }
+                val headerPx = with(density) { headerH.roundToPx() }
                 Column(
                     Modifier
                         .fillMaxSize()
                         .background(colors.background)
-                        .pointerInput(s.tapToTurn) {
-                            detectTapGestures(onTap = { offset ->
-                                val third = size.width / 3f
-                                when {
-                                    !s.tapToTurn -> onTap()
-                                    offset.x < third -> turn(-1)
-                                    offset.x > third * 2 -> turn(1)
-                                    else -> onTap()
-                                }
-                            })
+                        .pointerInput(s.tapToTurn, idx, pageList) {
+                            detectTapGestures(
+                                onTap = { offset ->
+                                    val third = size.width / 3f
+                                    when {
+                                        !s.tapToTurn -> onTap()
+                                        offset.x < third -> turn(-1)
+                                        offset.x > third * 2 -> turn(1)
+                                        else -> onTap()
+                                    }
+                                },
+                                onLongPress = { offset ->
+                                    val y = offset.y.toInt() - headerPx
+                                    val slice = sliceBounds.entries.firstOrNull { y in it.value }?.key ?: return@detectTapGestures
+                                    pageList.getOrNull(idx)?.slices?.getOrNull(slice)?.let { onLongPressBlock(chapterIndex, it.blockIndex) }
+                                },
+                            )
                         }
                 ) {
                     Box(Modifier.height(headerH).fillMaxWidth(), contentAlignment = Alignment.BottomStart) {
@@ -531,7 +615,7 @@ private fun PagedReader(
                                     onNextChapter = { onNextChapter(chapterIndex + 1) }, onFinishWork = onFinishWork,
                                 )
                             }
-                            else -> SelectionContainer { PageView(chapter, pageList[idx], styles, colors) }
+                            else -> PageView(chapter, pageList[idx], styles, colors) { i, top, bottom -> sliceBounds[i] = top until bottom }
                         }
                     }
                     Row(Modifier.height(footerH).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -577,10 +661,10 @@ private fun ChapterEndActions(
             }
         } else {
             // A rare, earned moment: the button settles into the finished state instead of blinking.
-            androidx.compose.animation.AnimatedContent(
+            AnimatedContent(
                 targetState = finished,
                 transitionSpec = {
-                    (fadeIn(Motion.enter(Motion.Standard)) + androidx.compose.animation.scaleIn(Motion.enter(Motion.Standard), initialScale = 0.94f))
+                    (fadeIn(Motion.enter(Motion.Standard)) + scaleIn(Motion.enter(Motion.Standard), initialScale = 0.94f))
                         .togetherWith(fadeOut(Motion.exit(Motion.Fast)))
                 },
                 label = "finish",
@@ -604,7 +688,7 @@ private fun ChapterEndActions(
 
 /** One-time explanation of the paged-mode tap zones. */
 @Composable
-private fun TapHint(colors: ReaderColors, onDismiss: () -> Unit) {
+private fun TapHint(onDismiss: () -> Unit) {
     // A near-opaque scrim so the zone labels never compete with the page text.
     val scrim = Color(0xFF15120F).copy(alpha = 0.88f)
     Row(Modifier.fillMaxSize().background(scrim).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
@@ -643,7 +727,7 @@ private fun ChapterEdge(label: String, title: String, colors: ReaderColors) {
 private fun Clock(colors: ReaderColors, sizeSp: Int = 12) {
     val context = LocalContext.current
     val time by produceState(initialValue = "") {
-        val format = android.text.format.DateFormat.getTimeFormat(context)
+        val format = DateFormat.getTimeFormat(context)
         while (true) {
             value = format.format(Date())
             delay(30_000)
@@ -674,6 +758,8 @@ private fun ReaderChrome(
     onNext: () -> Unit,
     onToc: () -> Unit,
     onSettings: () -> Unit,
+    onTranslate: () -> Unit = {},
+    translating: Boolean = false,
 ) {
     val bar = colors.background
     val line = colors.secondary.copy(alpha = 0.18f)
@@ -731,6 +817,7 @@ private fun ReaderChrome(
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                     ChromeButton(Icons.Filled.ChevronLeft, stringResource(R.string.reader_prev_chapter), colors, hasPrev, onPrev)
                     ChromeButton(Icons.AutoMirrored.Filled.List, stringResource(R.string.reader_toc), colors, true, onToc)
+                    ChromeButton(Icons.Filled.Translate, stringResource(if (translating) R.string.translate_on else R.string.translate), colors, true, onTranslate)
                     ChromeButton(Icons.Filled.TextFields, stringResource(R.string.reader_appearance), colors, true, onSettings)
                     ChromeButton(Icons.Filled.ChevronRight, stringResource(R.string.reader_next_chapter), colors, hasNext, onNext)
                 }
@@ -742,7 +829,7 @@ private fun ReaderChrome(
 
 @Composable
 private fun ChromeButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     colors: ReaderColors,
     enabled: Boolean,
@@ -787,15 +874,15 @@ private fun SystemBars(chromeVisible: Boolean, dark: Boolean) {
 
 @Composable
 private fun Brightness(value: Float) {
-    val activity = LocalContext.current as? Activity ?: return
+    val activity = LocalActivity.current ?: return
     DisposableEffect(value) {
         val window = activity.window
         window.attributes = window.attributes.apply {
-            screenBrightness = if (value < 0f) android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else value.coerceIn(0.01f, 1f)
+            screenBrightness = if (value < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else value.coerceIn(0.01f, 1f)
         }
         onDispose {
             window.attributes = window.attributes.apply {
-                screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             }
         }
     }
@@ -812,7 +899,7 @@ private fun KeepScreenOn(enabled: Boolean) {
 
 @Composable
 private fun VolumeKeys(enabled: Boolean, onTurn: (forward: Boolean) -> Unit) {
-    val activity = LocalContext.current as? MainActivity ?: return
+    val activity = LocalActivity.current as? MainActivity ?: return
     DisposableEffect(enabled) {
         activity.keyHandler = if (!enabled) null else { event ->
             when (event.keyCode) {

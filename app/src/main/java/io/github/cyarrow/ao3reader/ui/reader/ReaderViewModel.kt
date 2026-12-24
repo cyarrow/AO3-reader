@@ -8,6 +8,9 @@ import io.github.cyarrow.ao3reader.data.ConvertMode
 import io.github.cyarrow.ao3reader.data.LibraryEntry
 import io.github.cyarrow.ao3reader.reader.WorkConversion
 import io.github.cyarrow.ao3reader.reader.textSample
+import io.github.cyarrow.ao3reader.translate.ChapterTranslation
+import io.github.cyarrow.ao3reader.translate.TranslationMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,7 +27,6 @@ sealed interface ReaderState {
         /** Only the first chapter is available yet; the rest is still downloading. */
         val partial: Boolean,
         val simplifiedSource: Boolean,
-        val converted: Boolean,
         val workConvert: ConvertMode?,
         /** Bumped whenever the content changes, so pagination and positions are rebuilt. */
         val version: Int,
@@ -62,7 +64,7 @@ class ReaderViewModel(private val container: AppContainer, private val workId: L
                 previewJob?.cancel()
                 raw = work
                 applyConversion()
-            } catch (e: kotlinx.coroutines.CancellationException) {
+            } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 previewJob?.cancel()
@@ -89,11 +91,57 @@ class ReaderViewModel(private val container: AppContainer, private val workId: L
             } else work
             // A late preview must never replace the full work.
             if (work.partial && raw?.partial == false) return@launch
-            _state.value = ReaderState.Ready(shown, work.partial, simplified, shouldConvert, workMode, ++version)
+            _state.value = ReaderState.Ready(shown, work.partial, simplified, workMode, ++version)
             // Keep the library in the script the reader sees.
             if (!work.partial) container.library.update(workId) { it?.copy(title = shown.title) }
         }
     }
+
+    // ---------------------------------------------------------------- translation
+
+    private val _translations = MutableStateFlow<Map<Int, ChapterTranslation>>(emptyMap())
+    val translations: StateFlow<Map<Int, ChapterTranslation>> = _translations.asStateFlow()
+    private val _translating = MutableStateFlow<Set<Int>>(emptySet())
+    val translating: StateFlow<Set<Int>> = _translating.asStateFlow()
+    private val _translationError = MutableStateFlow<Throwable?>(null)
+    val translationError: StateFlow<Throwable?> = _translationError.asStateFlow()
+
+    fun setTranslationMode(mode: TranslationMode) {
+        container.library.update(workId) { it?.copy(translation = mode) }
+    }
+
+    /** Makes sure [chapter] (and the next one, ahead of time) is translated when translation is on. */
+    fun ensureTranslated(chapter: Int, force: Boolean = false) {
+        val work = raw ?: return
+        if (work.partial) return
+        viewModelScope.launch {
+            val settings = container.readerPrefs.settings.first()
+            val repo = container.translations
+            if (force) {
+                repo.clear(workId)
+                _translations.value = emptyMap()
+            }
+            for (c in listOf(chapter, chapter + 1)) {
+                if (c !in work.chapters.indices || c in _translations.value || c in _translating.value) continue
+                _translating.value = _translating.value + c
+                try {
+                    val t = repo.translate(work, c, settings.translationEngine, settings.taiwanPhrases)
+                    _translations.value = _translations.value + (c to t)
+                    if (c == chapter) _translationError.value = null
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    if (c == chapter) _translationError.value = e
+                    break
+                } finally {
+                    _translating.value = _translating.value - c
+                }
+            }
+        }
+    }
+
+    /** Glossary changed: forget this work's translations so they are redone with the new names. */
+    fun glossaryChanged(chapter: Int) = ensureTranslated(chapter, force = true)
 
     fun setWorkConvert(mode: ConvertMode?) {
         container.library.update(workId) { it?.copy(convert = mode) }

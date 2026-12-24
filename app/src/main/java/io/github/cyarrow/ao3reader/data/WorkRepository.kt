@@ -30,8 +30,6 @@ class WorkRepository(private val ao3: Ao3Client, private val library: Library) {
         return download(id).await()
     }
 
-    fun isDownloading(id: Long): Boolean = synchronized(inflight) { inflight.containsKey(id) }
-
     private fun download(id: Long): Deferred<Work> = synchronized(inflight) {
         inflight[id] ?: scope.async {
             try {

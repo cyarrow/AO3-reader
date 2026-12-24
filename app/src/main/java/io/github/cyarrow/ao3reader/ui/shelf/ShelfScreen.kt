@@ -1,6 +1,7 @@
 package io.github.cyarrow.ao3reader.ui.shelf
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -55,6 +56,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -64,10 +66,12 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.cyarrow.ao3reader.AppContainer
 import io.github.cyarrow.ao3reader.R
+import io.github.cyarrow.ao3reader.ao3.Ao3Exception
 import io.github.cyarrow.ao3reader.data.LibraryEntry
 import io.github.cyarrow.ao3reader.ui.common.errorMessage
 import io.github.cyarrow.ao3reader.ui.home.progressLabel
 import io.github.cyarrow.ao3reader.ui.motion.Motion
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 enum class ShelfTab(val label: Int) {
@@ -144,13 +148,13 @@ fun ShelfScreen(container: AppContainer, onRead: (Long) -> Unit, onOpenWork: (Lo
             for ((i, e) in list.withIndex()) {
                 checkProgress = "${i + 1}/${list.size}"
                 try {
-                    val (chapters, _) = container.ao3.fetchWorkStats(e.workId)
-                    library.update(e.workId) { it?.copy(remoteChapters = chapters, checkedAt = System.currentTimeMillis()) }
-                } catch (ex: kotlinx.coroutines.CancellationException) {
+                    val chapters = container.ao3.fetchChapterCount(e.workId)
+                    library.update(e.workId) { it?.copy(remoteChapters = chapters) }
+                } catch (ex: CancellationException) {
                     throw ex
                 } catch (ex: Exception) {
                     error = ex
-                    if (ex is io.github.cyarrow.ao3reader.ao3.Ao3Exception.RateLimited) break
+                    if (ex is Ao3Exception.RateLimited) break
                 }
             }
             checking = false
@@ -162,7 +166,7 @@ fun ShelfScreen(container: AppContainer, onRead: (Long) -> Unit, onOpenWork: (Lo
         scope.launch {
             try {
                 container.works.load(e.workId, refresh = true)
-            } catch (ex: kotlinx.coroutines.CancellationException) {
+            } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
                 error = ex
@@ -307,8 +311,8 @@ private fun ShelfRow(
     onUpdate: () -> Unit,
     onDetails: () -> Unit,
 ) {
-    val bg by androidx.compose.animation.animateColorAsState(
-        if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else androidx.compose.ui.graphics.Color.Transparent,
+    val bg by animateColorAsState(
+        if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f) else Color.Transparent,
         Motion.enter(Motion.Fast), label = "selection",
     )
     Row(

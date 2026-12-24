@@ -17,9 +17,6 @@ object Motion {
     /** Strong ease-in-out: for movement between two on-screen positions (page turns). */
     val EaseInOut = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
 
-    /** iOS-like drawer curve: for panels that slide in from an edge. */
-    val EaseDrawer = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
-
     const val Fast = 150
     const val Standard = 220
     const val PageTurn = 260

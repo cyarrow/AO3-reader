@@ -2,11 +2,18 @@ package io.github.cyarrow.ao3reader.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import androidx.core.content.FileProvider
 import io.github.cyarrow.ao3reader.BuildConfig
 import io.github.cyarrow.ao3reader.data.SettingsRepository
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -15,13 +22,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.IOException
-import kotlin.coroutines.coroutineContext
 
 data class UpdateInfo(
     val version: Version,
-    val tag: String,
     val notes: String,
     val apkUrl: String,
     val apkSize: Long,
@@ -87,7 +90,7 @@ class UpdateManager(
                 CheckResult.UpToDate
             } else {
                 CheckResult.Available(
-                    UpdateInfo(latest, release.tagName, release.body.orEmpty(), apk.downloadUrl, apk.size)
+                    UpdateInfo(latest, release.body.orEmpty(), apk.downloadUrl, apk.size)
                 )
             }
         } catch (e: Exception) {
@@ -154,18 +157,18 @@ class UpdateManager(
     fun verify(apk: File): Boolean {
         val pm = context.packageManager
         @Suppress("DEPRECATION")
-        val flags = if (android.os.Build.VERSION.SDK_INT >= 28) android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES
-            else android.content.pm.PackageManager.GET_SIGNATURES
+        val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES
+            else PackageManager.GET_SIGNATURES
         val archive = pm.getPackageArchiveInfo(apk.path, flags) ?: return false
         if (archive.packageName != context.packageName) return false
         val installed = pm.getPackageInfo(context.packageName, flags)
-        fun certs(info: android.content.pm.PackageInfo): Set<String> {
+        fun certs(info: PackageInfo): Set<String> {
             @Suppress("DEPRECATION")
-            val sigs = if (android.os.Build.VERSION.SDK_INT >= 28) {
+            val sigs = if (Build.VERSION.SDK_INT >= 28) {
                 info.signingInfo?.let { if (it.hasMultipleSigners()) it.apkContentsSigners else it.signingCertificateHistory }
             } else info.signatures
             return sigs.orEmpty().map { sig ->
-                java.security.MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+                MessageDigest.getInstance("SHA-256").digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
             }.toSet()
         }
         val expected = certs(installed)

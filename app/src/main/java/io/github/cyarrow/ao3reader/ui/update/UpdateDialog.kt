@@ -25,9 +25,10 @@ import androidx.compose.ui.unit.dp
 import io.github.cyarrow.ao3reader.R
 import io.github.cyarrow.ao3reader.update.UpdateInfo
 import io.github.cyarrow.ao3reader.update.UpdateManager
+import java.io.File
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import java.io.File
 
 private sealed interface DialogState {
     data object Prompt : DialogState
@@ -65,7 +66,7 @@ fun UpdateDialog(info: UpdateInfo, manager: UpdateManager, onDismiss: () -> Unit
                 install(apk)
                 return@launch
             } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is CancellationException) throw e
                 DialogState.Failed(e.message ?: e.javaClass.simpleName)
             }
         }

@@ -46,7 +46,8 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
         run: |
-          ./gradlew testReleaseUnitTest assembleRelease -PappVersion=${{ steps.ver.outputs.version }}
+          # The debug variant: Compose UI tests need its test activity, which must not ship in the release.
+          ./gradlew testDebugUnitTest assembleRelease -PappVersion=${{ steps.ver.outputs.version }}
           cp app/build/outputs/apk/release/app-release.apk "ao3reader-${{ steps.ver.outputs.version }}.apk"
       - name: Publish GitHub release
         env:

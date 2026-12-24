@@ -1,12 +1,19 @@
 package io.github.cyarrow.ao3reader.fonts
 
 import android.content.Context
+import android.graphics.Typeface
 import android.net.Uri
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import io.github.cyarrow.ao3reader.R
+import java.io.File
+import java.io.IOException
+import java.security.MessageDigest
+import kotlin.coroutines.coroutineContext
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,9 +22,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.File
-import java.io.IOException
-import kotlin.coroutines.coroutineContext
 
 /** A font file; [sha256] pins the exact bytes so a changed or tampered download is rejected. */
 data class FontFile(val weight: Int, val fileName: String, val url: String, val sha256: String = "")
@@ -114,7 +118,7 @@ class FontRepository(private val context: Context, private val client: OkHttpCli
             }
             if (file.sha256.isNotEmpty()) {
                 val actual = part.inputStream().use { input ->
-                    val md = java.security.MessageDigest.getInstance("SHA-256")
+                    val md = MessageDigest.getInstance("SHA-256")
                     val buf = ByteArray(64 * 1024)
                     while (true) { val n = input.read(buf); if (n < 0) break; md.update(buf, 0, n) }
                     md.digest().joinToString("") { "%02x".format(it) }
@@ -141,7 +145,7 @@ class FontRepository(private val context: Context, private val client: OkHttpCli
             target.outputStream().use { input.copyTo(it) }
         } ?: throw IOException("Cannot open file")
         // Validate that Android can actually load it.
-        runCatching { android.graphics.Typeface.createFromFile(target) }.getOrElse {
+        runCatching { Typeface.createFromFile(target) }.getOrElse {
             target.delete(); throw IOException("Not a valid font")
         }
         _custom.value = loadCustom()
@@ -153,7 +157,7 @@ class FontRepository(private val context: Context, private val client: OkHttpCli
      * Builds a family where [FontWeight.Normal]-ish text renders at [weight], and bold spans
      * render noticeably heavier.
      */
-    @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
+    @OptIn(ExperimentalTextApi::class)
     fun family(id: String, weight: Int): FontFamily {
         val spec = find(id)?.takeIf { isInstalled(it) } ?: builtIn.first()
         val bold = (weight + 300).coerceAtMost(900)
@@ -174,7 +178,7 @@ class FontRepository(private val context: Context, private val client: OkHttpCli
                     )
                 } else {
                     // Static weights: map the nearest file to the requested weight, and the heaviest to bold.
-                    val nearest = files.minBy { kotlin.math.abs(it.first.weight - weight) }
+                    val nearest = files.minBy { abs(it.first.weight - weight) }
                     val heaviest = files.maxBy { it.first.weight }
                     FontFamily(
                         Font(nearest.second, FontWeight(weight)),

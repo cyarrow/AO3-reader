@@ -31,60 +31,91 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.cyarrow.ao3reader.AppContainer
 import io.github.cyarrow.ao3reader.R
 import io.github.cyarrow.ao3reader.data.ConvertMode
+import io.github.cyarrow.ao3reader.data.Highlight
 import io.github.cyarrow.ao3reader.data.ReaderSettings
 import io.github.cyarrow.ao3reader.data.ReaderTheme
 import io.github.cyarrow.ao3reader.data.ReadingMode
 import io.github.cyarrow.ao3reader.reader.DisplayChapter
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TocSheet(chapters: List<DisplayChapter>, current: Int, colors: ReaderColors, onSelect: (Int) -> Unit, onDismiss: () -> Unit) {
+fun TocSheet(
+    chapters: List<DisplayChapter>,
+    current: Int,
+    colors: ReaderColors,
+    onSelect: (Int) -> Unit,
+    highlights: List<Highlight> = emptyList(),
+    onSelectHighlight: (Highlight) -> Unit = {},
+    onDismiss: () -> Unit,
+) {
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = colors.background, contentColor = colors.text) {
-        Text(
-            stringResource(R.string.reader_toc), fontSize = 18.sp, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp), color = colors.text,
-        )
-        val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
-        LazyColumn(state = listState, modifier = Modifier.padding(bottom = 24.dp)) {
-            itemsIndexed(chapters) { i, ch ->
-                val selected = i == current
-                Row(
-                    Modifier.fillMaxWidth().clickable { onSelect(i) }
-                        .background(if (selected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
-                        .padding(horizontal = 24.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        ch.title, color = if (selected) colors.accent else colors.text, fontSize = 15.sp,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                    )
+        PrimaryTabRow(selectedTabIndex = tab, containerColor = colors.background, contentColor = colors.text) {
+            Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.toc_tab_chapters)) })
+            Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.toc_tab_highlights, highlights.size)) })
+        }
+        if (tab == 0) {
+            val listState = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))
+            LazyColumn(state = listState, modifier = Modifier.padding(bottom = 24.dp)) {
+                itemsIndexed(chapters) { i, ch ->
+                    val selected = i == current
+                    Row(
+                        Modifier.fillMaxWidth().clickable { onSelect(i) }
+                            .background(if (selected) colors.accent.copy(alpha = 0.12f) else Color.Transparent)
+                            .padding(horizontal = 24.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            ch.title, color = if (selected) colors.accent else colors.text, fontSize = 15.sp,
+                            maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        } else {
+            val sorted = highlights.sortedWith(compareBy({ it.chapter }, { it.ref.section != "body" }, { it.ref.index }, { it.start }))
+            LazyColumn(Modifier.padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+                if (sorted.isEmpty()) item {
+                    Text(stringResource(R.string.highlights_empty), color = colors.secondary, modifier = Modifier.padding(vertical = 24.dp))
+                }
+                itemsIndexed(sorted) { _, h ->
+                    Text(chapters.getOrNull(h.chapter)?.title.orEmpty(), color = colors.secondary, fontSize = 12.sp,
+                        modifier = Modifier.padding(top = 8.dp))
+                    HighlightRow(h, colors, onClick = { onSelectHighlight(h) })
                 }
             }
         }
@@ -115,7 +146,7 @@ fun ReaderSettingsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = androidx.compose.ui.graphics.lerp(colors.background, colors.text, 0.05f),
+        containerColor = lerp(colors.background, colors.text, 0.05f),
         tonalElevation = 0.dp,
         contentColor = colors.text,
         scrimColor = Color.Transparent,
@@ -140,7 +171,7 @@ fun ReaderSettingsSheet(
                     Icon(Icons.Filled.Remove, null)
                 }
                 Text(s.fontSize.roundToInt().toString(), fontSize = 16.sp, modifier = Modifier.width(44.dp),
-                    textAlign = androidx.compose.ui.text.style.TextAlign.Center, color = colors.text)
+                    textAlign = TextAlign.Center, color = colors.text)
                 FilledTonalIconButton(onClick = { update { it.copy(fontSize = (it.fontSize + 1).coerceAtMost(36f)) } }) {
                     Icon(Icons.Filled.Add, null)
                 }

@@ -1,21 +1,45 @@
 package io.github.cyarrow.ao3reader.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import io.github.cyarrow.ao3reader.data.AppAccent
+
+/** Accent tones per theme color: light-mode primary/container/on-container, dark-mode the same. */
+private data class AccentTones(
+    val lightPrimary: Long, val lightContainer: Long, val lightOnContainer: Long,
+    val darkPrimary: Long, val darkOnPrimary: Long, val darkContainer: Long, val darkOnContainer: Long,
+)
+
+private fun AppAccent.tones() = when (this) {
+    AppAccent.Ao3Red -> AccentTones(0xFF8E1B1B, 0xFFF6DAD3, 0xFF3B0907, 0xFFF0A79B, 0xFF561410, 0xFF722420, 0xFFFFDAD4)
+    AppAccent.Forest -> AccentTones(0xFF2F6B4F, 0xFFC9EBD5, 0xFF0B2E1F, 0xFF95D5B2, 0xFF0A3824, 0xFF1F5139, 0xFFC9EBD5)
+    AppAccent.Indigo -> AccentTones(0xFF3A5A98, 0xFFD9E2FF, 0xFF0E1F47, 0xFFAFC6FF, 0xFF15295A, 0xFF2E4478, 0xFFD9E2FF)
+    AppAccent.Wisteria -> AccentTones(0xFF6B4F9A, 0xFFEADDFF, 0xFF25124A, 0xFFD0BCFF, 0xFF3A2368, 0xFF523C80, 0xFFEADDFF)
+    AppAccent.Amber -> AccentTones(0xFF8A5A00, 0xFFFFDDB0, 0xFF2C1800, 0xFFFFB95C, 0xFF4A2900, 0xFF6A3C00, 0xFFFFDDB0)
+    AppAccent.Rose -> AccentTones(0xFFA23B63, 0xFFFFD9E3, 0xFF3E0020, 0xFFFFB0C8, 0xFF5E1133, 0xFF80284A, 0xFFFFD9E3)
+}
+
+/** Swatch shown in settings for each accent. */
+fun AppAccent.swatch(): Color = Color(tones().lightPrimary)
 
 /**
- * The whole app shares the reader's "paper" world: warm neutral surfaces and AO3's deep red as the accent,
- * instead of Material's default lavender or wallpaper-derived colors.
+ * The whole app shares the reader's "paper" world: warm neutral surfaces, with a chosen accent color
+ * (AO3 red by default) or, optionally, Material You colors from the wallpaper.
  */
-private val LightColors = lightColorScheme(
-    primary = Color(0xFF8E1B1B),
+private fun lightScheme(t: AccentTones) = lightColorScheme(
+    primary = Color(t.lightPrimary),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFF6DAD3),
-    onPrimaryContainer = Color(0xFF3B0907),
+    primaryContainer = Color(t.lightContainer),
+    onPrimaryContainer = Color(t.lightOnContainer),
     secondary = Color(0xFF6E5B4A),
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFEFE2D0),
@@ -38,11 +62,11 @@ private val LightColors = lightColorScheme(
     error = Color(0xFFB3261E),
 )
 
-private val DarkColors = darkColorScheme(
-    primary = Color(0xFFF0A79B),
-    onPrimary = Color(0xFF561410),
-    primaryContainer = Color(0xFF722420),
-    onPrimaryContainer = Color(0xFFFFDAD4),
+private fun darkScheme(t: AccentTones) = darkColorScheme(
+    primary = Color(t.darkPrimary),
+    onPrimary = Color(t.darkOnPrimary),
+    primaryContainer = Color(t.darkContainer),
+    onPrimaryContainer = Color(t.darkOnContainer),
     secondary = Color(0xFFD9C4AE),
     onSecondary = Color(0xFF3C2E21),
     secondaryContainer = Color(0xFF4A3D31),
@@ -67,8 +91,17 @@ private val DarkColors = darkColorScheme(
 @Composable
 fun AO3ReaderTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    @Suppress("UNUSED_PARAMETER") dynamicColor: Boolean = false,
+    accent: AppAccent = AppAccent.Ao3Red,
+    dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    MaterialTheme(colorScheme = if (darkTheme) DarkColors else LightColors, content = content)
+    val scheme: ColorScheme = when {
+        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
+            val context = LocalContext.current
+            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        }
+        darkTheme -> darkScheme(accent.tones())
+        else -> lightScheme(accent.tones())
+    }
+    MaterialTheme(colorScheme = scheme, content = content)
 }

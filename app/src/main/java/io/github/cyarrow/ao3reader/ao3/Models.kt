@@ -10,26 +10,20 @@ data class WorkSummary(
     val fandoms: List<String> = emptyList(),
     val rating: String = "",
     val warnings: List<String> = emptyList(),
-    val categories: List<String> = emptyList(),
     val complete: Boolean = false,
     val relationships: List<String> = emptyList(),
     val characters: List<String> = emptyList(),
     val freeforms: List<String> = emptyList(),
     val summary: String = "",
-    val language: String = "",
     val words: Int = 0,
     val chapters: String = "",
     val kudos: Int = 0,
-    val comments: Int = 0,
-    val bookmarks: Int = 0,
-    val hits: Int = 0,
     val updated: String = "",
     val restricted: Boolean = false,
 )
 
 data class SearchPage(
     val works: List<WorkSummary>,
-    val page: Int,
     val hasNext: Boolean,
     val totalText: String?,
 )
@@ -76,14 +70,11 @@ data class Work(
     val language: String = "",
     val words: Int = 0,
     val chaptersText: String = "",
-    val kudos: Int = 0,
-    val published: String = "",
     val updated: String = "",
     val summary: List<Block> = emptyList(),
     val notes: List<Block> = emptyList(),
     val endNotes: List<Block> = emptyList(),
     val chapters: List<Chapter>,
-    val fetchedAt: Long = 0,
     /** True for a quick preview where only one chapter has text; never saved to disk. */
     @kotlinx.serialization.Transient val partial: Boolean = false,
 )

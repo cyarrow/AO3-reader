@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 11 and older: same exclusions as data_extraction_rules.xml. -->
+<!-- Android 11 and older: same exclusions as cloud-backup in data_extraction_rules.xml. -->
 <full-backup-content>
     <exclude domain="file" path="cookies.enc" />
     <exclude domain="file" path="account.enc" />
+    <exclude domain="file" path="deepl.enc" />
+    <exclude domain="file" path="fonts/" />
+    <exclude domain="file" path="works/" />
+    <exclude domain="file" path="translations/" />
 </full-backup-content>

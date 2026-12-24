@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import io.github.cyarrow.ao3reader.R
 import io.github.cyarrow.ao3reader.ao3.Ao3Exception
+import io.github.cyarrow.ao3reader.translate.TranslationError
 import java.io.IOException
 
 @Composable
@@ -13,6 +14,12 @@ fun errorMessage(e: Throwable): String = when (e) {
     is Ao3Exception.NeedsLogin -> stringResource(R.string.error_needs_login)
     is Ao3Exception.Unavailable -> stringResource(R.string.error_unavailable)
     is Ao3Exception.Parse -> stringResource(R.string.error_parse, e.message.orEmpty())
-    is IOException -> stringResource(R.string.error_network)
+    is TranslationError.NoKey -> stringResource(R.string.translate_deepl_missing)
+    is TranslationError.KeyRejected -> stringResource(R.string.error_deepl_key, e.hosts.joinToString("、"))
+    is TranslationError.QuotaExceeded -> stringResource(R.string.error_deepl_quota)
+    is TranslationError.RateLimited -> stringResource(R.string.error_deepl_rate)
+    is TranslationError.Http -> stringResource(R.string.error_deepl_http, e.code, e.detail.take(200))
+    // Name the kind of network failure (no connection, timeout, certificate...) to make reports useful.
+    is IOException -> stringResource(R.string.error_network) + " (" + e.javaClass.simpleName + (e.message?.let { ": " + it.take(80) } ?: "") + ")"
     else -> e.message ?: e.javaClass.simpleName
 }
