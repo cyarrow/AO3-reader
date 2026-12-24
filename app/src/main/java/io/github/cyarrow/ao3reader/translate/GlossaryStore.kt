@@ -1,9 +1,8 @@
 package io.github.cyarrow.ao3reader.translate
 
 import android.content.Context
-import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.cyarrow.ao3reader.data.JsonStore
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.json.Json
 import java.io.File
 
@@ -14,30 +13,24 @@ import java.io.File
 class GlossaryStore(context: Context) {
     companion object { const val GENERAL = "" }
 
-    private val file = File(context.filesDir, "glossaries.json")
     private val json = Json { ignoreUnknownKeys = true }
-    private val _lists = MutableStateFlow(load())
+    private val store = JsonStore<Map<String, String>>(
+        File(context.filesDir, "glossaries.json"),
+        mapOf(GENERAL to "# 通用詞彙（每行一個：英文 = 中文）\nhyung = 哥\nnoona = 姐姐\n"),
+        json::decodeFromString, json::encodeToString,
+    )
     /** Fandom name (or [GENERAL]) to glossary text. */
-    val lists: StateFlow<Map<String, String>> = _lists.asStateFlow()
+    val lists: StateFlow<Map<String, String>> = store.state
 
-    private fun load(): Map<String, String> =
-        runCatching { json.decodeFromString<Map<String, String>>(file.readText()) }.getOrDefault(
-            mapOf(GENERAL to "# 通用詞彙（每行一個：英文 = 中文）\nhyung = 哥\nnoona = 姐姐\n")
-        )
+    fun text(fandom: String): String = lists.value[fandom].orEmpty()
 
-    fun text(fandom: String): String = _lists.value[fandom].orEmpty()
-
-    fun save(fandom: String, text: String) {
-        _lists.value = if (text.isBlank() && fandom != GENERAL) _lists.value - fandom else _lists.value + (fandom to text)
-        file.writeText(json.encodeToString(_lists.value))
+    fun save(fandom: String, text: String) = store.update {
+        if (text.isBlank() && fandom != GENERAL) it - fandom else it + (fandom to text)
     }
 
     /** Entries that apply to a work: fandom lists first (more specific), then the general list. */
     fun entriesFor(fandoms: List<String>): List<GlossaryEntry> =
         (fandoms.map { text(it) } + text(GENERAL)).flatMap { GlossaryEngine.parse(it) }.distinctBy { it.source.lowercase() }
-
-    /** A short fingerprint so cached translations can tell when the glossary changed. */
-    fun fingerprint(fandoms: List<String>): String = entriesFor(fandoms).joinToString("|") { "${it.source}=${it.target}" }.hashCode().toString(16)
 
     /**
      * Names from the work's character and relationship tags that have no glossary entry yet, as

@@ -1,18 +1,22 @@
 package io.github.cyarrow.ao3reader.ui.reader
 
 import android.app.Activity
+import android.text.format.DateFormat
 import android.view.KeyEvent
+import android.view.WindowManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -30,14 +34,16 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
@@ -46,16 +52,15 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.filled.Translate
-import io.github.cyarrow.ao3reader.translate.TranslationMode
-import io.github.cyarrow.ao3reader.reader.DisplayTranslation
 import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -73,10 +78,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.animation.core.tween
-import io.github.cyarrow.ao3reader.ui.motion.Motion
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -98,17 +102,21 @@ import io.github.cyarrow.ao3reader.data.ReaderSettings
 import io.github.cyarrow.ao3reader.data.ReadingMode
 import io.github.cyarrow.ao3reader.reader.DisplayChapter
 import io.github.cyarrow.ao3reader.reader.DisplayLabels
+import io.github.cyarrow.ao3reader.reader.DisplayTranslation
 import io.github.cyarrow.ao3reader.reader.Page
 import io.github.cyarrow.ao3reader.reader.Paginator
+import io.github.cyarrow.ao3reader.reader.ProgressIndex
 import io.github.cyarrow.ao3reader.reader.buildDisplay
 import io.github.cyarrow.ao3reader.reader.indexOfPosition
+import io.github.cyarrow.ao3reader.translate.TranslationMode
 import io.github.cyarrow.ao3reader.ui.common.errorMessage
+import io.github.cyarrow.ao3reader.ui.motion.Motion
+import java.util.Date
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Date
 
 /** Reading position: chapter, display block within the chapter, and character offset in that block. */
 /** [atEnd] is true once the reader has reached the very end of the work (counts as 100%). */
@@ -124,17 +132,17 @@ fun ReaderScreen(container: AppContainer, workId: Long, onBack: () -> Unit, onOp
 
     Box(Modifier.fillMaxSize().background(colors.background)) {
         when (val st = state) {
-            ReaderState.Loading -> CenterMessage(colors) {
+            ReaderState.Loading -> CenterMessage {
                 CircularProgressIndicator(color = colors.accent)
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.reader_loading), color = colors.secondary)
             }
-            is ReaderState.Failed -> CenterMessage(colors) {
+            is ReaderState.Failed -> CenterMessage {
                 Text(errorMessage(st.error), color = colors.text, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 Button(onClick = { vm.load() }) { Text(stringResource(R.string.retry)) }
             }
-            is ReaderState.Ready -> androidx.compose.material3.MaterialTheme(colorScheme = colors.materialScheme()) {
+            is ReaderState.Ready -> MaterialTheme(colorScheme = colors.materialScheme()) {
                 ReaderBody(container, vm, st, s, colors, onBack, onOpenFonts)
             }
         }
@@ -142,7 +150,7 @@ fun ReaderScreen(container: AppContainer, workId: Long, onBack: () -> Unit, onOp
 }
 
 @Composable
-private fun CenterMessage(colors: ReaderColors, content: @Composable () -> Unit) {
+private fun CenterMessage(content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().padding(32.dp),
         verticalArrangement = Arrangement.Center,
@@ -184,7 +192,7 @@ private fun ReaderBody(
     val onLongPressBlock = { ch: Int, block: Int ->
         if (chapters.getOrNull(ch)?.blocks?.getOrNull(block)?.ref != null) highlightTarget = ch to block
     }
-    val progress = remember(chapters) { io.github.cyarrow.ao3reader.reader.ProgressIndex(chapters) }
+    val progress = remember(chapters) { ProgressIndex(chapters) }
     val installed by container.fonts.installed.collectAsState()
     val family = remember(s.fontId, s.fontWeight, installed) { container.fonts.family(s.fontId, s.fontWeight) }
     val density = LocalDensity.current
@@ -273,12 +281,12 @@ private fun ReaderBody(
         )
         // Small status pill while the current chapter is being translated.
         val translatingNow by vm.translating.collectAsState()
-        androidx.compose.animation.AnimatedVisibility(
+        AnimatedVisibility(
             visible = translationMode != TranslationMode.Off && position.chapter in translatingNow && position.chapter !in translationsMap,
             enter = fadeIn(Motion.enter(Motion.Standard)), exit = fadeOut(Motion.exit(Motion.Fast)),
             modifier = Modifier.align(Alignment.TopCenter).windowInsetsPadding(WindowInsets.statusBars).padding(top = 12.dp),
         ) {
-            androidx.compose.material3.Surface(shape = RoundedCornerShape(20.dp), color = colors.text.copy(alpha = 0.85f)) {
+            Surface(shape = RoundedCornerShape(20.dp), color = colors.text.copy(alpha = 0.85f)) {
                 Row(Modifier.padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp, color = colors.background)
                     Spacer(Modifier.width(8.dp))
@@ -293,7 +301,7 @@ private fun ReaderBody(
             enter = fadeIn(Motion.enter(Motion.Standard)),
             exit = fadeOut(Motion.exit(Motion.Fast)),
         ) {
-            TapHint(colors) { hintScope.launch { container.readerPrefs.update { it.copy(tapHintShown = true) } } }
+            TapHint { hintScope.launch { container.readerPrefs.update { it.copy(tapHintShown = true) } } }
         }
     }
 
@@ -344,7 +352,7 @@ fun chapterFormat(): (Int) -> String {
     return remember(format) { { n: Int -> format.format(n) } }
 }
 
-private fun fraction(index: io.github.cyarrow.ao3reader.reader.ProgressIndex, p: Position): Float =
+private fun fraction(index: ProgressIndex, p: Position): Float =
     index.fraction(p.chapter, p.block, p.char, p.atEnd)
 
 // ------------------------------------------------------------------------------------------ scroll
@@ -363,7 +371,7 @@ private fun ScrollReader(
     finished: Boolean,
     onNextChapter: (Int) -> Unit,
     onFinishWork: () -> Unit,
-    progress: io.github.cyarrow.ao3reader.reader.ProgressIndex,
+    progress: ProgressIndex,
     onLongPressBlock: (Int, Int) -> Unit = { _, _ -> },
 ) {
     // Flatten every chapter into one list for continuous scrolling; block index -1 is the chapter's end actions.
@@ -653,10 +661,10 @@ private fun ChapterEndActions(
             }
         } else {
             // A rare, earned moment: the button settles into the finished state instead of blinking.
-            androidx.compose.animation.AnimatedContent(
+            AnimatedContent(
                 targetState = finished,
                 transitionSpec = {
-                    (fadeIn(Motion.enter(Motion.Standard)) + androidx.compose.animation.scaleIn(Motion.enter(Motion.Standard), initialScale = 0.94f))
+                    (fadeIn(Motion.enter(Motion.Standard)) + scaleIn(Motion.enter(Motion.Standard), initialScale = 0.94f))
                         .togetherWith(fadeOut(Motion.exit(Motion.Fast)))
                 },
                 label = "finish",
@@ -680,7 +688,7 @@ private fun ChapterEndActions(
 
 /** One-time explanation of the paged-mode tap zones. */
 @Composable
-private fun TapHint(colors: ReaderColors, onDismiss: () -> Unit) {
+private fun TapHint(onDismiss: () -> Unit) {
     // A near-opaque scrim so the zone labels never compete with the page text.
     val scrim = Color(0xFF15120F).copy(alpha = 0.88f)
     Row(Modifier.fillMaxSize().background(scrim).pointerInput(Unit) { detectTapGestures { onDismiss() } }) {
@@ -719,7 +727,7 @@ private fun ChapterEdge(label: String, title: String, colors: ReaderColors) {
 private fun Clock(colors: ReaderColors, sizeSp: Int = 12) {
     val context = LocalContext.current
     val time by produceState(initialValue = "") {
-        val format = android.text.format.DateFormat.getTimeFormat(context)
+        val format = DateFormat.getTimeFormat(context)
         while (true) {
             value = format.format(Date())
             delay(30_000)
@@ -821,7 +829,7 @@ private fun ReaderChrome(
 
 @Composable
 private fun ChromeButton(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     label: String,
     colors: ReaderColors,
     enabled: Boolean,
@@ -866,15 +874,15 @@ private fun SystemBars(chromeVisible: Boolean, dark: Boolean) {
 
 @Composable
 private fun Brightness(value: Float) {
-    val activity = LocalContext.current as? Activity ?: return
+    val activity = LocalActivity.current ?: return
     DisposableEffect(value) {
         val window = activity.window
         window.attributes = window.attributes.apply {
-            screenBrightness = if (value < 0f) android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else value.coerceIn(0.01f, 1f)
+            screenBrightness = if (value < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else value.coerceIn(0.01f, 1f)
         }
         onDispose {
             window.attributes = window.attributes.apply {
-                screenBrightness = android.view.WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
+                screenBrightness = WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE
             }
         }
     }
@@ -891,7 +899,7 @@ private fun KeepScreenOn(enabled: Boolean) {
 
 @Composable
 private fun VolumeKeys(enabled: Boolean, onTurn: (forward: Boolean) -> Unit) {
-    val activity = LocalContext.current as? MainActivity ?: return
+    val activity = LocalActivity.current as? MainActivity ?: return
     DisposableEffect(enabled) {
         activity.keyHandler = if (!enabled) null else { event ->
             when (event.keyCode) {

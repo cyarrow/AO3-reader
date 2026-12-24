@@ -1,87 +1,82 @@
 package io.github.cyarrow.ao3reader.ui.search
 
-import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.ArrowDropDown
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.InputChip
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
-import androidx.compose.material3.TextButton
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.github.cyarrow.ao3reader.AppContainer
 import io.github.cyarrow.ao3reader.R
 import io.github.cyarrow.ao3reader.ao3.SearchQuery
-import io.github.cyarrow.ao3reader.ui.common.WorkCard
+import io.github.cyarrow.ao3reader.ui.common.PagedWorkList
 import io.github.cyarrow.ao3reader.ui.common.errorMessage
+import kotlinx.coroutines.delay
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -111,16 +106,6 @@ fun SearchScreen(container: AppContainer, onBack: (() -> Unit)?, onOpenWork: (Lo
     BackHandler(enabled = typing || state.searched) {
         if (typing) { typing = false; focus.clearFocus(); text = if (state.searched) state.query.query else "" }
         else vm.clear()
-    }
-
-    val nearEnd by remember {
-        derivedStateOf {
-            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            last >= listState.layoutInfo.totalItemsCount - 3
-        }
-    }
-    LaunchedEffect(nearEnd, state.results.size) {
-        if (state.searched && nearEnd && state.error == null && state.results.isNotEmpty()) vm.loadMore()
     }
 
     Scaffold(
@@ -173,31 +158,19 @@ fun SearchScreen(container: AppContainer, onBack: (() -> Unit)?, onOpenWork: (Lo
                     onSearch = ::run,
                     onClearRecent = { vm.clearRecent() },
                 )
-                else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
-                    item {
-                        ActiveFilters(state.query, state.total,
-                            onChange = { vm.search(it) },
-                            onMore = { showFilters = true })
-                    }
-                    items(state.results, key = { it.id }) { work ->
-                        WorkCard(work) { onOpenWork(work.id) }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
-                    }
-                    item {
-                        Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                            when {
-                                state.loading -> CircularProgressIndicator()
-                                state.error != null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(errorMessage(state.error!!), textAlign = TextAlign.Center)
-                                    Spacer(Modifier.height(12.dp))
-                                    Button(onClick = vm::retry) { Text(stringResource(R.string.retry)) }
-                                }
-                                state.results.isEmpty() -> Text(stringResource(R.string.search_no_results), textAlign = TextAlign.Center)
-                                !state.hasNext -> Text(stringResource(R.string.search_end), color = MaterialTheme.colorScheme.outline)
-                            }
+                else -> PagedWorkList(
+                    state.results, onLoadMore = vm::loadMore, onRetry = vm::retry, onOpenWork = onOpenWork,
+                    emptyText = stringResource(R.string.search_no_results),
+                    endText = stringResource(R.string.search_end),
+                    listState = listState,
+                    header = {
+                        item {
+                            ActiveFilters(state.query, state.total,
+                                onChange = { vm.search(it) },
+                                onMore = { showFilters = true })
                         }
-                    }
-                }
+                    },
+                )
             }
         }
     }
@@ -519,14 +492,14 @@ private fun TagField(
     LaunchedEffect(current) {
         suggestions = emptyList()
         if (current.length < 2) return@LaunchedEffect
-        kotlinx.coroutines.delay(500)
+        delay(500)
         suggestions = suggest(type, current).filter { it != current }.take(6)
     }
     Field(label, value, stringResource(R.string.filter_multiple_hint), onChange)
     if (suggestions.isNotEmpty()) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(bottom = 4.dp)) {
             suggestions.forEach { tag ->
-                androidx.compose.material3.SuggestionChip(
+                SuggestionChip(
                     onClick = {
                         val prefix = value.substringBeforeLast(',', "").trim()
                         onChange(if (prefix.isEmpty()) tag else "$prefix, $tag")

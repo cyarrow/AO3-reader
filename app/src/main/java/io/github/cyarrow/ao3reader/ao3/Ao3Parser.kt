@@ -1,5 +1,9 @@
 package io.github.cyarrow.ao3reader.ao3
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import org.jsoup.nodes.Element
@@ -10,12 +14,12 @@ object Ao3Parser {
 
     // ---------------------------------------------------------------- search / listings
 
-    fun parseWorkList(html: String, page: Int): SearchPage {
+    fun parseWorkList(html: String): SearchPage {
         val doc = Jsoup.parse(html, Ao3Client.BASE)
         val works = doc.select("li.work.blurb, li[role=article].blurb").mapNotNull(::parseBlurb)
         val hasNext = doc.selectFirst("ol.pagination li.next a[rel=next], ol.pagination a[rel=next]") != null
         val total = doc.selectFirst("#main h3.heading, #main h2.heading")?.text()?.trim()
-        return SearchPage(works, page, hasNext, total)
+        return SearchPage(works, hasNext, total)
     }
 
     private fun parseBlurb(li: Element): WorkSummary? {
@@ -38,27 +42,22 @@ object Ao3Parser {
             fandoms = li.texts("h5.fandoms a.tag"),
             rating = required("rating"),
             warnings = required("warnings").split(",").map { it.trim() }.filter { it.isNotEmpty() },
-            categories = required("category").split(",").map { it.trim() }.filter { it.isNotEmpty() },
             complete = li.selectFirst("ul.required-tags span.complete-yes") != null,
             relationships = li.texts("ul.tags li.relationships a.tag"),
             characters = li.texts("ul.tags li.characters a.tag"),
             freeforms = li.texts("ul.tags li.freeforms a.tag"),
             summary = li.select("blockquote.summary p").joinToString("\n") { it.text().trim() }
                 .ifEmpty { li.selectFirst("blockquote.summary")?.text()?.trim().orEmpty() },
-            language = stat("language"),
             words = stat("words").toCount(),
             chapters = stat("chapters"),
             kudos = stat("kudos").toCount(),
-            comments = stat("comments").toCount(),
-            bookmarks = stat("bookmarks").toCount(),
-            hits = stat("hits").toCount(),
             updated = li.selectFirst("p.datetime")?.text()?.trim().orEmpty(),
             restricted = li.selectFirst("img[title=Restricted], .restricted") != null,
         )
     }
 
     /** One result row from AO3's tag search page. */
-    data class TagHit(val type: String, val name: String, val uses: Int)
+    data class TagHit(val type: String, val name: String)
 
     /**
      * Parses /tags/search results: rows like "Fandom: <a class="tag">RIIZE (Band)</a> (1234)".
@@ -77,15 +76,14 @@ object Ao3Parser {
                 label.startsWith("freeform") || label.startsWith("additional") -> "freeform"
                 else -> return@mapNotNull null
             }
-            val uses = Regex("""\((\d[\d,]*)\)\s*$""").find(li.text())?.groupValues?.get(1)?.filter { it.isDigit() }?.toIntOrNull() ?: 0
-            TagHit(type, a.text().trim(), uses)
+            TagHit(type, a.text().trim())
         }
     }
 
     /** Parses `[{"id": "...", "name": "..."}]` from AO3's autocomplete endpoints. */
     fun parseAutocomplete(json: String): List<String> = runCatching {
-        kotlinx.serialization.json.Json.parseToJsonElement(json).let { it as kotlinx.serialization.json.JsonArray }
-            .mapNotNull { (it as? kotlinx.serialization.json.JsonObject)?.get("name")?.let { n -> (n as kotlinx.serialization.json.JsonPrimitive).content } }
+        Json.parseToJsonElement(json).let { it as JsonArray }
+            .mapNotNull { (it as? JsonObject)?.get("name")?.let { n -> (n as JsonPrimitive).content } }
     }.getOrDefault(emptyList())
 
     // ---------------------------------------------------------------- work page
@@ -147,7 +145,6 @@ object Ao3Parser {
             language = meta?.selectFirst("dd.language")?.text()?.trim().orEmpty(),
             words = stat("words").filter { it.isDigit() }.toIntOrNull() ?: 0,
             chaptersText = stat("chapters"),
-            published = stat("published"),
             updated = stat("status").ifEmpty { stat("published") },
             summary = quote(preface, "div.summary.module blockquote.userstuff"),
             notes = quote(preface, "div.notes.module blockquote.userstuff"),
@@ -156,14 +153,12 @@ object Ao3Parser {
         )
     }
 
-    /** Chapter count ("22/?") and last update date from a work page's stats block. */
-    fun parseWorkStats(html: String): Pair<String, String> {
+    /** Chapter count ("22/?") from a work page's stats block. */
+    fun parseChapterCount(html: String): String {
         val doc = Jsoup.parse(html, Ao3Client.BASE)
         checkLoginWall(doc)
         val stats = doc.selectFirst("dl.stats") ?: throw Ao3Exception.Parse("No stats")
-        val chapters = stats.selectFirst("dd.chapters")?.text()?.trim().orEmpty()
-        val updated = (stats.selectFirst("dd.status") ?: stats.selectFirst("dd.published"))?.text()?.trim().orEmpty()
-        return chapters to updated
+        return stats.selectFirst("dd.chapters")?.text()?.trim().orEmpty()
     }
 
     /** Finds the HTML download link on a work page, or throws if the page is a login wall. */
@@ -219,7 +214,6 @@ object Ao3Parser {
             language = tags["language"]?.text()?.trim().orEmpty(),
             words = statValue("Words").filter { it.isDigit() }.toIntOrNull() ?: 0,
             chaptersText = statValue("Chapters"),
-            published = statValue("Published"),
             updated = statValue("Updated").ifEmpty { statValue("Completed") }.ifEmpty { statValue("Published") },
             summary = summary,
             notes = notes,

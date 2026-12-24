@@ -7,6 +7,8 @@ import io.github.cyarrow.ao3reader.ao3.SearchQuery
 import io.github.cyarrow.ao3reader.ao3.WorkSummary
 import io.github.cyarrow.ao3reader.data.ConvertMode
 import io.github.cyarrow.ao3reader.reader.WorkConversion
+import kotlinx.coroutines.CancellationException
+import io.github.cyarrow.ao3reader.ui.common.PagedWorks
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -20,12 +22,8 @@ import kotlinx.coroutines.withContext
 
 data class SearchUiState(
     val query: SearchQuery = SearchQuery(),
-    val results: List<WorkSummary> = emptyList(),
-    val page: Int = 0,
-    val hasNext: Boolean = false,
+    val results: PagedWorks = PagedWorks(),
     val total: String? = null,
-    val loading: Boolean = false,
-    val error: Throwable? = null,
     /** False while showing the start page (no search run yet). */
     val searched: Boolean = false,
 )
@@ -69,7 +67,7 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
         job?.cancel()
         suggestJob?.cancel()
         _suggestions.value = Suggestions()
-        _state.value = SearchUiState(query = query, loading = true, searched = true)
+        _state.value = SearchUiState(query = query, results = PagedWorks(loading = true), searched = true)
         viewModelScope.launch {
             container.readerPrefs.saveSearch(query)
             container.readerPrefs.addRecentSearch(query)
@@ -103,7 +101,7 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
             suspend fun fetch(type: String): List<String> = variants.flatMap { v ->
                 try {
                     container.ao3.autocomplete(type, v)
-                } catch (e: kotlinx.coroutines.CancellationException) {
+                } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     failure = e; emptyList()
@@ -128,7 +126,7 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
                             characters = (current.characters + of("character")).distinct().take(5),
                             freeforms = (current.freeforms + of("freeform")).distinct().take(5),
                         )
-                    } catch (e: kotlinx.coroutines.CancellationException) {
+                    } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
                         failure = e
@@ -142,16 +140,16 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
     }
 
     fun loadMore() {
-        val s = _state.value
-        if (s.loading || !s.hasNext) return
-        _state.update { it.copy(loading = true, error = null) }
-        job = viewModelScope.launch { load(s.page + 1) }
+        if (_state.value.results.let { it.loading || !it.hasNext }) return
+        loadNext()
     }
 
-    fun retry() {
-        val s = _state.value
-        _state.update { it.copy(loading = true, error = null) }
-        job = viewModelScope.launch { load(s.page + 1) }
+    fun retry() = loadNext()
+
+    private fun loadNext() {
+        val next = _state.value.results.page + 1
+        _state.update { it.copy(results = it.results.copy(loading = true, error = null)) }
+        job = viewModelScope.launch { load(next) }
     }
 
     suspend fun suggestFor(type: String, term: String): List<String> =
@@ -165,19 +163,12 @@ class SearchViewModel(private val container: AppContainer) : ViewModel() {
             result.works.forEach { container.summaries[it.id] = it }
             val shown = convertIfNeeded(result.works)
             _state.update {
-                it.copy(
-                    results = it.results + shown,
-                    page = page,
-                    hasNext = result.hasNext,
-                    total = result.totalText ?: it.total,
-                    loading = false,
-                    error = null,
-                )
+                it.copy(results = it.results.plus(shown, page, result.hasNext), total = result.totalText ?: it.total)
             }
-        } catch (e: kotlinx.coroutines.CancellationException) {
+        } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.update { it.copy(loading = false, error = e) }
+            _state.update { it.copy(results = it.results.copy(loading = false, error = e)) }
         }
     }
 

@@ -52,7 +52,7 @@ class Ao3ParserTest {
     }
 
     @Test fun parsesSearchResults() {
-        val page = Ao3Parser.parseWorkList(fixture("search.html"), 1)
+        val page = Ao3Parser.parseWorkList(fixture("search.html"))
         assertTrue(page.hasNext)
         assertEquals(2, page.works.size)
         val w = page.works[0]
@@ -106,7 +106,6 @@ class Ao3ParserTest {
         val hits = Ao3Parser.parseTagSearch(html)
         assertEquals(listOf("fandom", "relationship", "freeform"), hits.map { it.type })
         assertEquals("RIIZE (Band)", hits[0].name)
-        assertEquals(1234, hits[0].uses)
     }
 
     @Test fun parsesAutocomplete() {

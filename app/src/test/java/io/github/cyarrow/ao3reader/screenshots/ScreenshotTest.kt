@@ -9,7 +9,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipeUp
-import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
@@ -195,7 +194,7 @@ class ScreenshotTest {
         compose.onAllNodesWithText("畫線").fetchSemanticsNodes().size.let { org.junit.Assert.assertTrue(it >= 2) }
         compose.onAllNodesWithText("畫線")[1].performClick()
         settle()
-        val saved = app.container.highlights.forWork(1L)
+        val saved = app.container.highlights.all.value.filter { it.workId == 1L }
         org.junit.Assert.assertEquals(1, saved.size)
         org.junit.Assert.assertEquals("body", saved[0].ref.section)
         captureScreenRoboImage(File(out, "$fileName.png").path)

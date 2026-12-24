@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -29,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.cyarrow.ao3reader.R
+import io.github.cyarrow.ao3reader.account.AccountManager
 import io.github.cyarrow.ao3reader.data.SettingsRepository
 import io.github.cyarrow.ao3reader.update.CheckResult
 import io.github.cyarrow.ao3reader.update.UpdateInfo
@@ -42,10 +44,9 @@ fun SettingsScreen(
     updateManager: UpdateManager,
     onUpdateFound: (UpdateInfo) -> Unit,
     onBack: () -> Unit,
-    account: io.github.cyarrow.ao3reader.account.AccountManager? = null,
+    account: AccountManager? = null,
     onLogin: () -> Unit = {},
     onFonts: () -> Unit = {},
-    onTranslateLab: () -> Unit = {},
     translationSection: (@Composable () -> Unit)? = null,
     appearanceSection: (@Composable () -> Unit)? = null,
 ) {
@@ -84,7 +85,7 @@ fun SettingsScreen(
                     ListItem(
                         headlineContent = { Text(stringResource(R.string.account_logged_in_as, user!!)) },
                         trailingContent = {
-                            androidx.compose.material3.TextButton(onClick = { scope.launch { account.logout() } }) {
+                            TextButton(onClick = { scope.launch { account.logout() } }) {
                                 Text(stringResource(R.string.account_logout))
                             }
                         },

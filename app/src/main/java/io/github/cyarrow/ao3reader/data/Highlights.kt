@@ -1,14 +1,8 @@
 package io.github.cyarrow.ao3reader.data
 
 import android.content.Context
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -40,29 +34,12 @@ data class Highlight(
 )
 
 class HighlightStore(context: Context) {
-    private val file = File(context.filesDir, "highlights.json")
     private val json = Json { ignoreUnknownKeys = true }
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    private val _all = MutableStateFlow(
-        runCatching { json.decodeFromString<List<Highlight>>(file.readText()) }.getOrDefault(emptyList())
+    private val store = JsonStore<List<Highlight>>(
+        File(context.filesDir, "highlights.json"), emptyList(), json::decodeFromString, json::encodeToString,
     )
-    val all: StateFlow<List<Highlight>> = _all.asStateFlow()
+    val all: StateFlow<List<Highlight>> = store.state
 
-    fun forWork(workId: Long): List<Highlight> = _all.value.filter { it.workId == workId }
-
-    fun add(h: Highlight) = change { it + h }
-    fun update(h: Highlight) = change { list -> list.map { if (it.id == h.id) h else it } }
-    fun remove(id: String) = change { list -> list.filter { it.id != id } }
-    fun removeWork(workId: Long) = change { list -> list.filter { it.workId != workId } }
-
-    private fun change(f: (List<Highlight>) -> List<Highlight>) {
-        _all.update(f)
-        val snapshot = _all.value
-        scope.launch {
-            val tmp = File(file.path + ".tmp")
-            tmp.writeText(json.encodeToString(snapshot))
-            tmp.renameTo(file)
-        }
-    }
+    fun add(h: Highlight) = store.update { it + h }
+    fun remove(id: String) = store.update { list -> list.filter { it.id != id } }
 }

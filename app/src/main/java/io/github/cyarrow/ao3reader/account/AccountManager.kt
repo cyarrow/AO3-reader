@@ -2,7 +2,6 @@ package io.github.cyarrow.ao3reader.account
 
 import io.github.cyarrow.ao3reader.ao3.Ao3Client
 import io.github.cyarrow.ao3reader.ao3.Ao3Exception
-import io.github.cyarrow.ao3reader.ao3.Ao3Parser
 import io.github.cyarrow.ao3reader.ao3.Forms
 import io.github.cyarrow.ao3reader.ao3.SearchPage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,7 +96,7 @@ class AccountManager(
         }
         val result = ao3.fetch(url)
         if (result.url.contains("/users/login")) { setUser(null); throw Ao3Exception.NeedsLogin() }
-        return Ao3Parser.parseWorkList(result.html, page)
+        return ao3.parseList(result.html)
     }
 
     private fun requireLogin(): String = _user.value ?: throw Ao3Exception.NeedsLogin()

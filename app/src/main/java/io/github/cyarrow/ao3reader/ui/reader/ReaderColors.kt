@@ -1,6 +1,10 @@
 package io.github.cyarrow.ao3reader.ui.reader
 
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import io.github.cyarrow.ao3reader.data.ReaderTheme
 
 data class ReaderColors(val background: Color, val text: Color, val secondary: Color, val accent: Color, val isDark: Boolean)
@@ -17,16 +21,16 @@ fun ReaderTheme.colors(): ReaderColors = when (this) {
  * Material colors that follow the reader theme rather than the system light/dark setting, so sheets and
  * controls (switches, segmented buttons) stay legible on a paper theme while the phone is in dark mode.
  */
-fun ReaderColors.materialScheme(): androidx.compose.material3.ColorScheme {
-    val faint = androidx.compose.ui.graphics.lerp(background, text, 0.08f)
-    val container = androidx.compose.ui.graphics.lerp(background, accent, if (isDark) 0.28f else 0.16f)
-    return if (isDark) androidx.compose.material3.darkColorScheme(
+fun ReaderColors.materialScheme(): ColorScheme {
+    val faint = lerp(background, text, 0.08f)
+    val container = lerp(background, accent, if (isDark) 0.28f else 0.16f)
+    return if (isDark) darkColorScheme(
         primary = accent, onPrimary = background, primaryContainer = container, onPrimaryContainer = text,
         secondary = secondary, onSecondary = background, secondaryContainer = container, onSecondaryContainer = text,
         background = background, onBackground = text, surface = background, onSurface = text,
         surfaceVariant = faint, onSurfaceVariant = secondary, outline = secondary, outlineVariant = faint,
         surfaceContainerHighest = faint, surfaceContainerHigh = faint, surfaceContainer = faint,
-    ) else androidx.compose.material3.lightColorScheme(
+    ) else lightColorScheme(
         primary = accent, onPrimary = Color.White, primaryContainer = container, onPrimaryContainer = text,
         secondary = secondary, onSecondary = Color.White, secondaryContainer = container, onSecondaryContainer = text,
         background = background, onBackground = text, surface = background, onSurface = text,

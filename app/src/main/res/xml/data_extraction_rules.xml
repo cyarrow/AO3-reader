@@ -1,12 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Android 12+: never back up or transfer the AO3 login cookie or account name. -->
+<!-- Android 12+. Credentials (AO3 cookie and account, DeepL key) never leave the device.
+     Cloud backup is dropped entirely above 25MB, so it skips what can be downloaded again and keeps
+     the small files that can't: progress, highlights, glossaries, settings. -->
 <data-extraction-rules>
     <cloud-backup>
         <exclude domain="file" path="cookies.enc" />
         <exclude domain="file" path="account.enc" />
+        <exclude domain="file" path="deepl.enc" />
+        <exclude domain="file" path="fonts/" />
+        <exclude domain="file" path="works/" />
+        <exclude domain="file" path="translations/" />
     </cloud-backup>
     <device-transfer>
         <exclude domain="file" path="cookies.enc" />
         <exclude domain="file" path="account.enc" />
+        <exclude domain="file" path="deepl.enc" />
     </device-transfer>
 </data-extraction-rules>

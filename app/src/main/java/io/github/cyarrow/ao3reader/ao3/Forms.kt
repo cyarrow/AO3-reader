@@ -4,7 +4,7 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Element
 
 /** A parsed HTML form: where it posts and its default field values. */
-data class HtmlForm(val action: String, val method: String, val fields: List<Pair<String, String>>) {
+data class HtmlForm(val action: String, val fields: List<Pair<String, String>>) {
     fun with(overrides: Map<String, String>): List<Pair<String, String>> {
         val names = overrides.keys
         return fields.filter { it.first !in names } + overrides.toList()
@@ -36,7 +36,7 @@ object Forms {
             }
         }
         // Rails forms use a hidden _method field for PATCH/DELETE.
-        return HtmlForm(form.attr("abs:action"), form.attr("method").ifEmpty { "get" }.lowercase(), fields)
+        return HtmlForm(form.attr("abs:action"), fields)
     }
 
     /** Logged-in username from the page header, if any. */
@@ -45,9 +45,7 @@ object Forms {
         val greeting = doc.selectFirst("#greeting") ?: return null
         val link = greeting.select("a[href^=/users/]").map { it.attr("href") }
             .firstOrNull { Regex("^/users/[^/]+$").matches(it) }
-        if (link != null) return link.removePrefix("/users/")
-        if (greeting.selectFirst("a[href=/users/login], #login") != null) return null
-        return null
+        return link?.removePrefix("/users/")
     }
 
     /** Text of AO3's flash error/notice messages. */

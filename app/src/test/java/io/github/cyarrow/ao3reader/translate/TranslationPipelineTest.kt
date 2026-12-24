@@ -49,6 +49,18 @@ class TranslationPipelineTest {
         ),
     )
 
+    @Test fun shortAnswerIsAnErrorAndNeverCached() = runBlocking {
+        val short = object : TranslationEngine {
+            override val id = "mlkit"
+            override suspend fun isReady() = true
+            override suspend fun translate(paragraphs: List<String>) = paragraphs.drop(1)
+        }
+        val repo = TranslationRepository(context, mapOf("mlkit" to short), GlossaryStore(context)) { converter }
+        repo.clear(42)
+        assertTrue(runCatching { repo.translate(work, 0, "mlkit", taiwan = false) }.exceptionOrNull() is java.io.IOException)
+        assertEquals(null, repo.cached(42, 0, "mlkit"))
+    }
+
     @Test fun translatesWithGlossaryAndCaches() = runBlocking {
         val glossary = GlossaryStore(context)
         glossary.save("ENHYPEN (Band)", "Heeseung = 李羲承\nJake = 沈載倫\n")

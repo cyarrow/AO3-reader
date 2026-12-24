@@ -1,5 +1,6 @@
 package io.github.cyarrow.ao3reader.translate
 
+import java.io.IOException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -9,7 +10,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
+import okhttp3.Response
 
 /**
  * A translation backend. Engines receive English paragraphs and return Chinese (either script; the
@@ -97,7 +98,7 @@ class DeepLEngine(private val client: OkHttpClient, private val apiKey: () -> St
         }
     }
 
-    private fun check(resp: okhttp3.Response) {
+    private fun check(resp: Response) {
         when (resp.code) {
             403 -> throw WrongEndpoint()
             456 -> throw TranslationError.QuotaExceeded()

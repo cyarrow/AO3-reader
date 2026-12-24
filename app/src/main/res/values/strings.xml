@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">AO3 Reader</string>
-    <string name="home_title">AO3 Reader</string>
-    <string name="home_placeholder">The reader is coming in the next milestone. For now you can check for updates in Settings.</string>
+    <string name="app_name" translatable="false">AO3 Reader</string>
+    <string name="home_title" translatable="false">AO3 Reader</string>
     <string name="settings">Settings</string>
     <string name="back">Back</string>
     <string name="settings_section_about">About</string>
@@ -71,7 +70,6 @@
     <string name="home_empty">Nothing here yet. Search for a work to start reading.</string>
     <string name="home_link_hint">AO3 link or work ID</string>
     <string name="home_open_link">Open link</string>
-    <string name="home_recent">Continue reading</string>
     <string name="home_remove_confirm">Remove this work and its reading progress from this device?</string>
     <string name="home_search">Search AO3 works</string>
     <string name="open">Open</string>
@@ -114,8 +112,6 @@
     <string name="reader_work_end_notes">End notes</string>
     <string name="reader_work_notes">Author\'s notes</string>
     <string name="search_end">No more results</string>
-    <string name="search_filters">Filters</string>
-    <string name="search_hint">Search works</string>
     <string name="search_no_results">No works found</string>
     <string name="sort_author">Author</string>
     <string name="sort_best">Best match</string>
@@ -181,10 +177,6 @@
     <string name="tab_shelf">Shelf</string>
     <string name="shelf_title">Bookshelf</string>
     <string name="shelf_check">Check for new chapters</string>
-    <string name="shelf_all">All (%1$d)</string>
-    <string name="shelf_updates">New chapters (%1$d)</string>
-    <string name="shelf_offline_note">Every work you open is saved and readable offline. Long-press to remove.</string>
-    <string name="shelf_empty">Your shelf is empty. Works you open are saved here.</string>
     <string name="shelf_no_updates">No new chapters. Tap ↻ to check.</string>
     <string name="shelf_new_chapters">New chapters · now %1$s</string>
     <string name="shelf_update">Update</string>

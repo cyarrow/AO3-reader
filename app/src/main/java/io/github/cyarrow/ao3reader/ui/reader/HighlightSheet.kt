@@ -40,10 +40,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,7 +84,7 @@ fun HighlightSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = androidx.compose.ui.graphics.lerp(colors.background, colors.text, 0.05f),
+        containerColor = lerp(colors.background, colors.text, 0.05f),
         contentColor = colors.text,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 28.dp).imePadding()) {
@@ -92,7 +94,7 @@ fun HighlightSheet(
             // Read-only field: the system selection handles let you pick exactly which words to mark.
             OutlinedTextField(
                 value = field, onValueChange = { field = it.copy(text = paragraph) }, readOnly = true,
-                modifier = Modifier.fillMaxWidth(), textStyle = androidx.compose.ui.text.TextStyle(fontSize = 16.sp, lineHeight = 26.sp, color = colors.text),
+                modifier = Modifier.fillMaxWidth(), textStyle = TextStyle(fontSize = 16.sp, lineHeight = 26.sp, color = colors.text),
             )
             Spacer(Modifier.height(12.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {

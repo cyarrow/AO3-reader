@@ -4,7 +4,7 @@ package io.github.cyarrow.ao3reader.translate
  * A user glossary entry: [source] (e.g. "Heeseung") is always rendered as [target] (e.g. "李羲承").
  * Entries whose source contains CJK are treated as post-translation fixes (e.g. "熙勝" -> "羲承").
  */
-data class GlossaryEntry(val source: String, val target: String, val caseSensitive: Boolean = false) {
+data class GlossaryEntry(val source: String, val target: String) {
     val isPostFix: Boolean get() = source.any { Character.UnicodeScript.of(it.code) == Character.UnicodeScript.HAN }
 }
 
@@ -81,8 +81,7 @@ object GlossaryEngine {
         var out = text
         val targets = mutableListOf<String>()
         for (e in pre) {
-            val options = if (e.caseSensitive) emptySet() else setOf(RegexOption.IGNORE_CASE)
-            val regex = Regex("""(?<![\p{L}\p{N}])${Regex.escape(e.source)}(?![\p{L}\p{N}])""", options)
+            val regex = Regex("""(?<![\p{L}\p{N}])${Regex.escape(e.source)}(?![\p{L}\p{N}])""", RegexOption.IGNORE_CASE)
             if (!regex.containsMatchIn(out)) continue
             val existing = targets.indexOf(e.target)
             val n = if (existing >= 0) existing + 1 else { targets += e.target; targets.size }

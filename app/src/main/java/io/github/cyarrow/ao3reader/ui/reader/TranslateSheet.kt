@@ -36,6 +36,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -89,9 +91,9 @@ fun TranslateSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = androidx.compose.ui.graphics.lerp(colors.background, colors.text, 0.05f),
+        containerColor = lerp(colors.background, colors.text, 0.05f),
         contentColor = colors.text,
-        scrimColor = androidx.compose.ui.graphics.Color.Transparent,
+        scrimColor = Color.Transparent,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp).padding(bottom = 32.dp).imePadding()) {
             Text(stringResource(R.string.translate), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)

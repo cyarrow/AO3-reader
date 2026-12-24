@@ -41,7 +41,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import io.github.cyarrow.ao3reader.AppContainer
 import io.github.cyarrow.ao3reader.R
+import io.github.cyarrow.ao3reader.translate.DeepLEngine
+import io.github.cyarrow.ao3reader.translate.GlossaryEngine
 import io.github.cyarrow.ao3reader.translate.GlossaryStore
+import io.github.cyarrow.ao3reader.ui.common.errorMessage
 import kotlinx.coroutines.launch
 
 /** Settings rows: engine choice, DeepL key, glossaries. */
@@ -79,15 +82,21 @@ fun TranslationSettings(container: AppContainer, onGlossaries: () -> Unit, onLab
             var result by remember { mutableStateOf<String?>(null) }
             var failure by remember { mutableStateOf<Throwable?>(null) }
             val usageFormat = stringResource(R.string.deepl_usage)
+            fun save(): Boolean {
+                // The device's keystore can refuse; say so instead of crashing.
+                failure = runCatching { container.deeplKey.write(key.trim().ifEmpty { null }) }.exceptionOrNull()
+                saved = failure == null
+                return saved
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = { container.deeplKey.write(key.trim().ifEmpty { null }); saved = true }) {
+                TextButton(onClick = { save() }) {
                     Text(stringResource(if (saved) R.string.saved else R.string.action_save))
                 }
                 TextButton(enabled = !checking, onClick = {
-                    container.deeplKey.write(key.trim().ifEmpty { null }); saved = true
-                    checking = true; result = null; failure = null
-                    scope.launch {
-                        val engine = container.translations.engine("deepl") as io.github.cyarrow.ao3reader.translate.DeepLEngine
+                    result = null
+                    if (save()) scope.launch {
+                        checking = true
+                        val engine = container.translations.engine("deepl") as DeepLEngine
                         runCatching { engine.usage() }
                             .onSuccess { (used, limit) -> result = usageFormat.format("%,d".format(used), "%,d".format(limit)) }
                             .onFailure { failure = it }
@@ -96,7 +105,7 @@ fun TranslationSettings(container: AppContainer, onGlossaries: () -> Unit, onLab
                 }) { Text(stringResource(if (checking) R.string.deepl_checking else R.string.deepl_test)) }
             }
             result?.let { Text(it, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.bodyMedium) }
-            failure?.let { Text(io.github.cyarrow.ao3reader.ui.common.errorMessage(it), color = MaterialTheme.colorScheme.error,
+            failure?.let { Text(errorMessage(it), color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodyMedium) }
         }
     }
@@ -142,7 +151,7 @@ fun GlossariesScreen(container: AppContainer, onBack: () -> Unit) {
                         color = MaterialTheme.colorScheme.outline, modifier = Modifier.padding(16.dp))
                 }
                 items(keys) { k ->
-                    val count = io.github.cyarrow.ao3reader.translate.GlossaryEngine.parse(lists[k].orEmpty()).size
+                    val count = GlossaryEngine.parse(lists[k].orEmpty()).size
                     ListItem(
                         headlineContent = { Text(k.ifEmpty { general }) },
                         supportingContent = { Text(stringResource(R.string.glossary_count, count)) },

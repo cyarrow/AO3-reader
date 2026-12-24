@@ -4,7 +4,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
+import okhttp3.Response
+import java.io.IOException
+import kotlin.coroutines.resumeWithException
+import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
@@ -26,9 +33,11 @@ class Ao3Client(private val client: OkHttpClient) {
     private var lastRequestAt = 0L
 
     suspend fun search(query: SearchQuery, page: Int, keywordVariants: List<String> = emptyList()): SearchPage {
-        val html = get(query.toUrl(page, keywordVariants))
-        return Ao3Parser.parseWorkList(html, page)
+        return parseList(get(query.toUrl(page, keywordVariants)))
     }
+
+    /** Parsing a result page takes long enough to drop frames, so it stays off the main thread. */
+    suspend fun parseList(html: String): SearchPage = withContext(Dispatchers.Default) { Ao3Parser.parseWorkList(html) }
 
     /** Fetches a complete work (all chapters) through AO3's HTML download. */
     suspend fun fetchWork(id: Long, onPreview: (suspend (Work) -> Unit)? = null): Work {
@@ -37,12 +46,12 @@ class Ao3Client(private val client: OkHttpClient) {
         // The work page already contains the first chapter: hand it over while the full text downloads.
         if (onPreview != null) runCatching { Ao3Parser.parseWorkPage(workPage, id) }.getOrNull()?.let { onPreview(it) }
         val html = get(downloadUrl.toHttpUrl())
-        return Ao3Parser.parseDownload(html, id).copy(fetchedAt = System.currentTimeMillis())
+        return Ao3Parser.parseDownload(html, id)
     }
 
-    /** Lightweight check: current chapter count and update date, from the work page only. */
-    suspend fun fetchWorkStats(id: Long): Pair<String, String> =
-        Ao3Parser.parseWorkStats(get("$BASE/works/$id?view_adult=true".toHttpUrl()))
+    /** Lightweight check: current chapter count, from the work page only. */
+    suspend fun fetchChapterCount(id: Long): String =
+        Ao3Parser.parseChapterCount(get("$BASE/works/$id?view_adult=true".toHttpUrl()))
 
     /** AO3's tag autocomplete: type is fandom, relationship, character or freeform. */
     suspend fun autocomplete(type: String, term: String): List<String> {
@@ -80,7 +89,7 @@ class Ao3Client(private val client: OkHttpClient) {
         // Credentials and session-bound forms may only ever be submitted to AO3 itself over HTTPS,
         // whatever action URL a parsed form claims.
         require(isAo3(url)) { "Refusing to submit a form outside AO3" }
-        val body = okhttp3.FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build()
+        val body = FormBody.Builder().apply { fields.forEach { (k, v) -> add(k, v) } }.build()
         val req = Request.Builder().url(url).post(body).apply { if (referer != null) header("Referer", referer) }.build()
         return request(req, allowLogin = true)
     }
@@ -91,21 +100,31 @@ class Ao3Client(private val client: OkHttpClient) {
         val wait = lastRequestAt + MIN_INTERVAL_MS - System.currentTimeMillis()
         if (wait > 0) delay(wait)
         try {
-            withContext(Dispatchers.IO) {
-                client.newCall(request).execute().use { resp ->
-                    when {
-                        resp.code == 429 -> throw Ao3Exception.RateLimited(resp.header("Retry-After")?.toLongOrNull())
-                        resp.code == 404 -> throw Ao3Exception.NotFound()
-                        !allowLogin && resp.request.url.encodedPath.startsWith("/users/login") -> throw Ao3Exception.NeedsLogin()
-                        !resp.isSuccessful && resp.code != 422 -> throw Ao3Exception.Unavailable(resp.code)
-                    }
-                    Page(resp.request.url.toString(), resp.body.string())
+            client.newCall(request).await { resp ->
+                when {
+                    resp.code == 429 -> throw Ao3Exception.RateLimited(resp.header("Retry-After")?.toLongOrNull())
+                    resp.code == 404 -> throw Ao3Exception.NotFound()
+                    !allowLogin && resp.request.url.encodedPath.startsWith("/users/login") -> throw Ao3Exception.NeedsLogin()
+                    !resp.isSuccessful && resp.code != 422 -> throw Ao3Exception.Unavailable(resp.code)
                 }
+                Page(resp.request.url.toString(), resp.body.string())
             }
         } finally {
             lastRequestAt = System.currentTimeMillis()
         }
     }
+}
+
+/**
+ * Runs the call and reads the response. Cancelling the coroutine aborts the transfer, so a page the
+ * user has left never keeps the next request waiting in line.
+ */
+private suspend fun <T> Call.await(read: (Response) -> T): T = suspendCancellableCoroutine { cont ->
+    cont.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) = cont.resumeWithException(e)
+        override fun onResponse(call: Call, response: Response) = cont.resumeWith(runCatching { response.use(read) })
+    })
 }
 
 /** True for https URLs on archiveofourown.org (or its www host). */
