@@ -72,8 +72,8 @@ class DeepLEngineTest {
         val escaped = GlossaryEngine.escapeXml("Heeseung & Jake <3")
         val p = GlossaryEngine.protect(escaped, entries, PlaceholderStyle.Xml)
         assertEquals("<x i=\"1\"/> &amp; <x i=\"2\"/> &lt;3", p.text)
-        val restored = p.restore("<x i=\"1\"/>和<x i=\"2\"/> &lt;3").text
+        val restored = p.restore("<x i=\"1\"/>和<x i=\"2\"/> &lt;3")
         assertEquals("李羲承和沈載倫 <3", GlossaryEngine.unescapeXml(restored))
-        assertTrue(p.restore("<x i=\"1\"></x>和<x i=\"2\"/>").allSurvived)
+        assertEquals("李羲承和沈載倫", p.restore("<x i=\"1\"></x>和<x i=\"2\"/>"))
     }
 }

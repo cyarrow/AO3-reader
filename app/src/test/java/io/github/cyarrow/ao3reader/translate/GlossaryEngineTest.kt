@@ -1,7 +1,6 @@
 package io.github.cyarrow.ao3reader.translate
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,29 +24,26 @@ class GlossaryEngineTest {
     }
 
     @Test fun protectsWholeWordsLongestFirst() {
-        val p = GlossaryEngine.protect("Lee Heeseung met Jake. Heeseung's hyung, not Jayden, called Jay.", glossary, PlaceholderStyle.DoubleBracket)
+        val p = GlossaryEngine.protect("Lee Heeseung met Jake. Heeseung's hyung, not Jayden, called Jay.", glossary, PlaceholderStyle.Letters)
         // Numbers follow processing order (longest terms first); the same target reuses its number.
-        assertEquals("⟦1⟧ met ⟦3⟧. ⟦1⟧'s ⟦2⟧, not Jayden, called ⟦4⟧.", p.text)
+        assertEquals("ZQX1 met ZQX3. ZQX1's ZQX2, not Jayden, called ZQX4.", p.text)
         assertEquals(listOf("李羲承", "哥", "沈載倫", "朴綜星"), p.targets)
     }
 
     @Test fun caseInsensitiveByDefault() {
-        val p = GlossaryEngine.protect("JAKE and jake", glossary, PlaceholderStyle.Square)
-        assertEquals("[1] and [1]", p.text)
+        val p = GlossaryEngine.protect("JAKE and jake", glossary, PlaceholderStyle.Letters)
+        assertEquals("ZQX1 and ZQX1", p.text)
     }
 
-    @Test fun restoresTolerantlyAndCountsSurvivors() {
-        val p = GlossaryEngine.protect("Heeseung smiled at Jake.", glossary, PlaceholderStyle.DoubleBracket)
-        // Machine translation added spaces and full-width brackets around one token, and lost the other.
-        val r = p.restore("【 1 】微笑了。")
-        assertEquals("李羲承微笑了。", r.text)
-        assertEquals(1, r.survived)
-        assertFalse(r.allSurvived)
+    @Test fun restoresTolerantly() {
+        val p = GlossaryEngine.protect("Heeseung smiled at Jake.", glossary, PlaceholderStyle.Letters)
+        // Machine translation changed the case, added spaces to one token, and lost the other.
+        assertEquals("李羲承微笑了。", p.restore("zq x 1微笑了。"))
     }
 
     @Test fun lettersStyleDoesNotTouchLongerNumbers() {
         val p = Protected("", List(12) { "T$it" }, PlaceholderStyle.Letters)
-        assertEquals("T0 T11", p.restore("ZQX1 ZQX12").text)
+        assertEquals("T0 T11", p.restore("ZQX1 ZQX12"))
     }
 
     @Test fun tidiesSpacesBetweenChinese() {

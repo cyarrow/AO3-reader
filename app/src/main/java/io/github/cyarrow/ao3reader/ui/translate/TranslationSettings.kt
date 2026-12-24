@@ -49,7 +49,7 @@ import kotlinx.coroutines.launch
 
 /** Settings rows: engine choice, DeepL key, glossaries. */
 @Composable
-fun TranslationSettings(container: AppContainer, onGlossaries: () -> Unit, onLab: () -> Unit) {
+fun TranslationSettings(container: AppContainer, onGlossaries: () -> Unit) {
     val scope = rememberCoroutineScope()
     val settings by container.readerPrefs.settings.collectAsState(initial = null)
     val engine = settings?.translationEngine ?: "mlkit"
@@ -113,11 +113,6 @@ fun TranslationSettings(container: AppContainer, onGlossaries: () -> Unit, onLab
         headlineContent = { Text(stringResource(R.string.settings_glossaries)) },
         supportingContent = { Text(stringResource(R.string.settings_glossaries_desc)) },
         modifier = Modifier.clickable(onClick = onGlossaries),
-    )
-    ListItem(
-        headlineContent = { Text(stringResource(R.string.settings_translate_lab)) },
-        supportingContent = { Text(stringResource(R.string.settings_translate_lab_desc)) },
-        modifier = Modifier.clickable(onClick = onLab),
     )
 }
 

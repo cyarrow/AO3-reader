@@ -111,7 +111,7 @@ class TranslationRepository(
         val results = protectedTexts.map { p ->
             if (p == null) "" else {
                 val raw = translated[k++]
-                val restored = p.restore(conv.toTraditional(raw, taiwan)).text
+                val restored = p.restore(conv.toTraditional(raw, taiwan))
                 GlossaryEngine.tidySpacing(GlossaryEngine.postFix(if (xml) GlossaryEngine.unescapeXml(restored) else restored, entries))
             }
         }

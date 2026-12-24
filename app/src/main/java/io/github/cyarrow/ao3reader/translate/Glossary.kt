@@ -9,56 +9,30 @@ data class GlossaryEntry(val source: String, val target: String) {
 }
 
 /** How placeholder tokens look; machine translation keeps some shapes intact better than others. */
-enum class PlaceholderStyle(val label: String) {
-    DoubleBracket("⟦1⟧"),
-    Square("[1]"),
-    Curly("{1}"),
-    Hash("#1#"),
-    Letters("ZQX1"),
-    Underscore("__1__"),
+enum class PlaceholderStyle {
+    /** Plain letters: ML Kit leaves them alone. */
+    Letters,
 
     /** XML tag for engines with tag handling (DeepL): kept verbatim and placed naturally in the sentence. */
-    Xml("<x i=\"1\"/>");
+    Xml;
 
     fun token(n: Int): String = when (this) {
-        DoubleBracket -> "⟦$n⟧"
-        Square -> "[$n]"
-        Curly -> "{$n}"
-        Hash -> "#$n#"
         Letters -> "ZQX$n"
-        Underscore -> "__${n}__"
         Xml -> "<x i=\"$n\"/>"
     }
 
     /** Tolerant pattern for finding the token after translation (spaces or full-width variants may appear). */
     fun pattern(n: Int): Regex = when (this) {
-        DoubleBracket -> Regex("""[⟦\[【［]\s*$n\s*[⟧\]】］]""")
-        Square -> Regex("""[\[【［]\s*$n\s*[\]】］]""")
-        Curly -> Regex("""[{｛]\s*$n\s*[}｝]""")
-        Hash -> Regex("""[#＃]\s*$n\s*[#＃]""")
         Letters -> Regex("""(?i)Z\s*Q\s*X\s*$n(?!\d)""")
-        Underscore -> Regex("""_{1,2}\s*$n\s*_{1,2}""")
         Xml -> Regex("""<x\s+i\s*=\s*"$n"\s*/?>(\s*</x>)?""")
     }
 }
 
 /** Source text with glossary terms swapped for placeholders, and how to put the targets back. */
 data class Protected(val text: String, val targets: List<String>, val style: PlaceholderStyle) {
-    /** Restores targets; returns the result and how many distinct placeholders survived translation. */
-    fun restore(translated: String): Restored {
-        var out = translated
-        var survived = 0
-        targets.forEachIndexed { i, target ->
-            val pattern = style.pattern(i + 1)
-            if (pattern.containsMatchIn(out)) survived++
-            out = pattern.replace(out) { target }
-        }
-        return Restored(out, survived, targets.size)
-    }
-}
-
-data class Restored(val text: String, val survived: Int, val total: Int) {
-    val allSurvived: Boolean get() = survived == total
+    /** Puts the targets back into the translated text. */
+    fun restore(translated: String): String =
+        targets.foldIndexed(translated) { i, text, target -> style.pattern(i + 1).replace(text) { target } }
 }
 
 object GlossaryEngine {

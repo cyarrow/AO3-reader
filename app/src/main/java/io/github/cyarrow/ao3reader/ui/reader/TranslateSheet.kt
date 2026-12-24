@@ -134,7 +134,7 @@ fun TranslateSheet(
                         }
                     }, enabled = !downloading, modifier = Modifier.padding(top = 6.dp)) {
                         if (downloading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text(stringResource(R.string.lab_download))
+                        else Text(stringResource(R.string.translate_download))
                     }
                     downloadError?.let { Text(it, color = colors.accent, fontSize = 13.sp) }
                 }

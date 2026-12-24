@@ -58,7 +58,6 @@ import io.github.cyarrow.ao3reader.ui.settings.SettingsScreen
 import io.github.cyarrow.ao3reader.ui.shelf.ShelfScreen
 import io.github.cyarrow.ao3reader.ui.theme.AO3ReaderTheme
 import io.github.cyarrow.ao3reader.ui.translate.GlossariesScreen
-import io.github.cyarrow.ao3reader.ui.translate.TranslateLabScreen
 import io.github.cyarrow.ao3reader.ui.translate.TranslationSettings
 import io.github.cyarrow.ao3reader.ui.update.UpdateDialog
 import io.github.cyarrow.ao3reader.ui.work.WorkScreen
@@ -236,9 +235,6 @@ class MainActivity : ComponentActivity() {
                     composable("glossaries") {
                         GlossariesScreen(container, onBack = { nav.popBackStack() })
                     }
-                    composable("translate-lab") {
-                        TranslateLabScreen(container, onBack = { nav.popBackStack() })
-                    }
                     composable("fonts") {
                         FontsScreen(container, onBack = { nav.popBackStack() })
                     }
@@ -255,9 +251,7 @@ class MainActivity : ComponentActivity() {
                                 AppearanceSettings(container.readerPrefs)
                             },
                             translationSection = {
-                                TranslationSettings(
-                                    container, onGlossaries = { nav.navigate("glossaries") }, onLab = { nav.navigate("translate-lab") },
-                                )
+                                TranslationSettings(container, onGlossaries = { nav.navigate("glossaries") })
                             },
                         )
                     }

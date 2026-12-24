@@ -33,8 +33,6 @@ class MlKitTranslator {
     /** Translates paragraph by paragraph (ML Kit works best on short inputs); output is Simplified Chinese. */
     suspend fun translate(text: String): String =
         text.split('\n').map { line -> if (line.isBlank()) line else translator.translate(line).await() }.joinToString("\n")
-
-    fun close() = translator.close()
 }
 
 private suspend fun <T> Task<T>.await(): T = suspendCancellableCoroutine { cont ->
