@@ -65,8 +65,11 @@ import io.github.cyarrow.ao3reader.data.ConvertMode
 import io.github.cyarrow.ao3reader.reader.WorkConversion
 import io.github.cyarrow.ao3reader.reader.chapterListTitle
 import io.github.cyarrow.ao3reader.reader.textSample
+import io.github.cyarrow.ao3reader.ui.common.BookCover
 import io.github.cyarrow.ao3reader.ui.common.RatingBadge
 import io.github.cyarrow.ao3reader.ui.common.TagChip
+import io.github.cyarrow.ao3reader.ui.common.assignCloths
+import io.github.cyarrow.ao3reader.ui.common.coverDesign
 import io.github.cyarrow.ao3reader.ui.common.errorMessage
 import io.github.cyarrow.ao3reader.ui.common.formatCount
 import io.github.cyarrow.ao3reader.ui.reader.chapterFormat
@@ -100,7 +103,7 @@ class WorkViewModel(private val container: AppContainer, private val id: Long) :
             try {
                 val work = container.works.load(id)
                 val shown = convert(work)
-                container.library.update(id) { it?.copy(title = shown.title) }
+                container.library.update(id) { it?.copy(title = shown.title, rating = work.rating) }
                 _state.update { it.copy(work = shown, raw = work, loading = false) }
             } catch (e: CancellationException) {
                 throw e
@@ -134,6 +137,7 @@ fun WorkScreen(
     val state by vm.state.collectAsState()
     val entries by container.library.entries.collectAsState()
     val entry = entries[id]
+    val cloths = remember(entries) { assignCloths(entries.values) }
     val context = LocalContext.current
 
     val work = state.work
@@ -158,35 +162,55 @@ fun WorkScreen(
         LazyColumn(Modifier.fillMaxSize().padding(padding)) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        (work?.rating ?: summary?.rating)?.let { RatingBadge(it); Spacer(Modifier.width(8.dp)) }
-                        val fandomList = (work?.fandoms ?: summary?.fandoms).orEmpty()
-                        Text(
-                            fandomList.joinToString(", "),
-                            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.clickable(enabled = fandomList.isNotEmpty()) {
-                                onSearch(SearchQuery(fandoms = fandomList.first(), sort = SearchQuery.Sort.Updated))
-                            },
-                        )
-                    }
-                    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(top = 8.dp))
-                    Text(authors.joinToString(", "), style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        // Original tags, so the cover matches the one on the shelf.
+                        val source = state.raw
+                        if (source != null || summary != null) {
+                            BookCover(
+                                title = title,
+                                design = coverDesign(
+                                    source?.fandoms ?: summary?.fandoms.orEmpty(),
+                                    source?.relationships ?: summary?.relationships.orEmpty(),
+                                    source?.authors ?: summary?.authors.orEmpty(),
+                                    cloths,
+                                ),
+                                rating = source?.rating ?: summary?.rating.orEmpty(),
+                                progress = entry?.takeIf { it.lastReadAt > 0 }?.let { if (it.isFinished) 1f else it.fraction },
+                                modifier = Modifier.width(104.dp),
+                            )
+                        }
+                        Column(Modifier.weight(1f)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                (work?.rating ?: summary?.rating)?.let { RatingBadge(it); Spacer(Modifier.width(8.dp)) }
+                                val fandomList = (work?.fandoms ?: summary?.fandoms).orEmpty()
+                                Text(
+                                    fandomList.joinToString(", "),
+                                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary,
+                                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable(enabled = fandomList.isNotEmpty()) {
+                                        onSearch(SearchQuery(fandoms = fandomList.first(), sort = SearchQuery.Sort.Updated))
+                                    },
+                                )
+                            }
+                            Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.padding(top = 8.dp))
+                            Text(authors.joinToString(", "), style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
 
-                    val words = work?.words ?: summary?.words ?: 0
-                    val chapters = work?.chaptersText ?: summary?.chapters.orEmpty()
-                    Text(
-                        listOfNotNull(
-                            stringResource(R.string.stat_words, formatCount(words)),
-                            stringResource(R.string.stat_chapters, chapters),
-                            summary?.kudos?.let { "♥ ${formatCount(it)}" },
-                            (work?.updated ?: summary?.updated)?.takeIf { it.isNotBlank() },
-                        ).joinToString(" · "),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
+                            val words = work?.words ?: summary?.words ?: 0
+                            val chapters = work?.chaptersText ?: summary?.chapters.orEmpty()
+                            Text(
+                                listOfNotNull(
+                                    stringResource(R.string.stat_words, formatCount(words)),
+                                    stringResource(R.string.stat_chapters, chapters),
+                                    summary?.kudos?.let { "♥ ${formatCount(it)}" },
+                                    (work?.updated ?: summary?.updated)?.takeIf { it.isNotBlank() },
+                                ).joinToString(" · "),
+                                style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                        }
+                    }
 
                     // Primary action
                     Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {

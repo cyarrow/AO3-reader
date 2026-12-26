@@ -45,7 +45,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -56,6 +55,9 @@ import io.github.cyarrow.ao3reader.ao3.parseWorkId
 import io.github.cyarrow.ao3reader.data.Library
 import io.github.cyarrow.ao3reader.data.LibraryEntry
 import io.github.cyarrow.ao3reader.ui.account.titleRes
+import io.github.cyarrow.ao3reader.ui.common.BookCover
+import io.github.cyarrow.ao3reader.ui.common.Cloth
+import io.github.cyarrow.ao3reader.ui.common.assignCloths
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -71,6 +73,7 @@ fun HomeScreen(
 ) {
     val entries by library.entries.collectAsState()
     val recent = remember(entries) { entries.values.filter { it.lastReadAt > 0 }.sortedByDescending { it.lastReadAt } }
+    val cloths = remember(entries) { assignCloths(entries.values) }
     var showLink by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf<LibraryEntry?>(null) }
 
@@ -111,7 +114,7 @@ fun HomeScreen(
                 val first = recent.first()
                 item {
                     SectionTitle(stringResource(R.string.home_continue))
-                    ContinueCard(first, onRead = { onRead(first.workId) }, onDetails = { onOpenWork(first.workId) },
+                    ContinueCard(first, cloths, onRead = { onRead(first.workId) }, onDetails = { onOpenWork(first.workId) },
                         onLongClick = { removing = first })
                 }
             }
@@ -144,7 +147,7 @@ fun HomeScreen(
             if (recent.size > 1) {
                     item { SectionTitle(stringResource(R.string.home_history)) }
                     items(recent.drop(1), key = { it.workId }) { e ->
-                        HistoryRow(e, onClick = { onRead(e.workId) }, onLongClick = { removing = e })
+                        HistoryRow(e, cloths, onClick = { onRead(e.workId) }, onLongClick = { removing = e })
                     }
                 }
             item { Spacer(Modifier.height(24.dp)) }
@@ -185,35 +188,34 @@ private fun SectionTitle(text: String) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ContinueCard(e: LibraryEntry, onRead: () -> Unit, onDetails: () -> Unit, onLongClick: () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            .combinedClickable(onClick = onRead, onLongClick = onLongClick),
+private fun ContinueCard(e: LibraryEntry, cloths: Map<String, Cloth>, onRead: () -> Unit, onDetails: () -> Unit, onLongClick: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().combinedClickable(onClick = onRead, onLongClick = onLongClick)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
     ) {
-        Column(Modifier.padding(20.dp)) {
-            Text(e.title, style = MaterialTheme.typography.headlineSmall, fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(e.authors.joinToString(", "), style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
-            Spacer(Modifier.height(16.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(stringResource(R.string.reader_chapter_of, e.chapterIndex + 1, e.chapterCount),
-                    style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                Spacer(Modifier.weight(1f))
-                Text(progressLabel(e), style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary)
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            BookCover(e, cloths, Modifier.width(136.dp))
+            Column(Modifier.weight(1f)) {
+                Text(e.title, style = MaterialTheme.typography.headlineSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Text(e.authors.joinToString(", "), style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 4.dp))
+                Spacer(Modifier.height(20.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.reader_chapter_of, e.chapterIndex + 1, e.chapterCount),
+                        style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                    Text(progressLabel(e), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+                LinearProgressIndicator(progress = { if (e.isFinished) 1f else e.fraction },
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp), drawStopIndicator = {})
             }
-            LinearProgressIndicator(progress = { if (e.isFinished) 1f else e.fraction }, modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                drawStopIndicator = {})
-            Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Button(onClick = onRead, modifier = Modifier.weight(1f).height(48.dp)) {
-                    Text(stringResource(R.string.home_continue))
-                }
-                OutlinedButton(onClick = onDetails, modifier = Modifier.height(48.dp)) {
-                    Text(stringResource(R.string.home_details))
-                }
+        }
+        Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(onClick = onRead, modifier = Modifier.weight(1f).height(48.dp)) {
+                Text(stringResource(R.string.home_continue))
+            }
+            OutlinedButton(onClick = onDetails, modifier = Modifier.height(48.dp)) {
+                Text(stringResource(R.string.home_details))
             }
         }
     }
@@ -221,12 +223,14 @@ private fun ContinueCard(e: LibraryEntry, onRead: () -> Unit, onDetails: () -> U
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun HistoryRow(e: LibraryEntry, onClick: () -> Unit, onLongClick: () -> Unit) {
+private fun HistoryRow(e: LibraryEntry, cloths: Map<String, Cloth>, onClick: () -> Unit, onLongClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 20.dp, vertical = 12.dp),
+            .padding(horizontal = 20.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        BookCover(e, cloths, Modifier.width(44.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(

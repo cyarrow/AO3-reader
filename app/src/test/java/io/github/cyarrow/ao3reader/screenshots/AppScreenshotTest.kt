@@ -1,6 +1,7 @@
 package io.github.cyarrow.ao3reader.screenshots
 
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -60,4 +61,47 @@ class AppScreenshotTest {
         settle()
         captureScreenRoboImage(File(out, "app_shelf_select.png").path)
     }
+
+    /** Covers with the hard cases: long titles, long fandom names, every rating, finished, not started. */
+    private fun shelfWithVariety() {
+        val html = javaClass.classLoader!!.getResource("fixtures/download_multi.html")!!.readText()
+        val library = (compose.activity.application as AO3ReaderApp).container.library
+        val works = listOf(
+            Triple("一切都是從那個下著大雨的夜晚開始的，而他一直沒有說出口", "紅樓夢 - 曹雪芹 | Dream of the Red Chamber - Cao Xueqin", "Explicit"),
+            Triple("The Long Way Home Is Also the Only Way I Know How to Love You", "Sherlock Holmes & Related Fandoms", "Mature"),
+            Triple("取經之後", "西游记 - 吴承恩 | Journey to the West - Wu Cheng'en", "General Audiences"),
+            Triple("冥府的春天", "Greek and Roman Mythology", "Not Rated"),
+            Triple("貝克街的雨", "Sherlock Holmes & Related Fandoms", "Teen And Up Audiences"),
+        )
+        works.forEachIndexed { i, (title, fandom, rating) ->
+            val id = 10L + i
+            runBlocking {
+                library.saveWork(Ao3Parser.parseDownload(html, id).copy(
+                    title = title, fandoms = listOf(fandom), rating = rating, relationships = listOf("Ship $i")))
+            }
+            library.saveProgress(id, 0, 3, 0, 0.2f + 0.19f * i)
+        }
+    }
+
+    private fun covers(name: String) {
+        runBlocking { (compose.activity.application as AO3ReaderApp).container.settings.setShelfCovers(false) }
+        shelfWithVariety()
+        settle()
+        captureScreenRoboImage(File(out, "app_home_$name.png").path)
+        compose.onNodeWithText("書架").performClick()
+        settle()
+        captureScreenRoboImage(File(out, "app_shelf_list_$name.png").path)
+        compose.onNodeWithContentDescription("封面檢視").performClick()
+        settle()
+        captureScreenRoboImage(File(out, "app_shelf_covers_$name.png").path)
+        compose.onNodeWithText("取經之後", useUnmergedTree = false, substring = true).performTouchInput { longClick() }
+        settle()
+        captureScreenRoboImage(File(out, "app_shelf_covers_select_$name.png").path)
+    }
+
+    @Test fun coversLight() = covers("light")
+
+    @Test @Config(qualifiers = "+night") fun coversDark() = covers("dark")
+
+    @Test @Config(fontScale = 1.3f) fun coversLargeFont() = covers("font130")
 }
