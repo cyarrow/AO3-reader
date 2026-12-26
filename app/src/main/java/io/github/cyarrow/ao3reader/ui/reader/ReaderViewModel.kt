@@ -93,7 +93,7 @@ class ReaderViewModel(private val container: AppContainer, private val workId: L
             if (work.partial && raw?.partial == false) return@launch
             _state.value = ReaderState.Ready(shown, work.partial, simplified, workMode, ++version)
             // Keep the library in the script the reader sees.
-            if (!work.partial) container.library.update(workId) { it?.copy(title = shown.title) }
+            if (!work.partial) container.library.update(workId) { it?.copy(title = shown.title, rating = work.rating) }
         }
     }
 

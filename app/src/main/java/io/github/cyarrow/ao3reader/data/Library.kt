@@ -28,6 +28,8 @@ data class LibraryEntry(
     val chapterCount: Int,
     val fandoms: List<String> = emptyList(),
     val relationships: List<String> = emptyList(),
+    /** AO3 rating, e.g. "Teen And Up Audiences"; empty for works saved before it was recorded, until opened again. */
+    val rating: String = "",
     val chapterIndex: Int = 0,
     /** Index into the chapter's display blocks, and character offset inside that block. */
     val blockIndex: Int = 0,
@@ -83,7 +85,7 @@ class Library(context: Context) {
             (e ?: LibraryEntry(work.id, work.title, work.authors, work.chapters.size, work.fandoms, addedAt = System.currentTimeMillis()))
                 .copy(
                     authors = work.authors, chapterCount = work.chapters.size, fandoms = work.fandoms,
-                    relationships = work.relationships,
+                    relationships = work.relationships, rating = work.rating,
                     savedChapters = work.chaptersText, remoteChapters = "",
                 )
         }

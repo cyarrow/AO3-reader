@@ -5,8 +5,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,24 +17,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -58,16 +66,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import io.github.cyarrow.ao3reader.AppContainer
 import io.github.cyarrow.ao3reader.R
 import io.github.cyarrow.ao3reader.ao3.Ao3Exception
 import io.github.cyarrow.ao3reader.data.LibraryEntry
+import io.github.cyarrow.ao3reader.ui.common.BookCover
+import io.github.cyarrow.ao3reader.ui.common.Cloth
+import io.github.cyarrow.ao3reader.ui.common.assignCloths
 import io.github.cyarrow.ao3reader.ui.common.errorMessage
 import io.github.cyarrow.ao3reader.ui.home.progressLabel
 import io.github.cyarrow.ao3reader.ui.motion.Motion
@@ -108,6 +116,7 @@ enum class ShelfSort(val label: Int) {
 fun ShelfScreen(container: AppContainer, onRead: (Long) -> Unit, onOpenWork: (Long) -> Unit) {
     val library = container.library
     val entries by library.entries.collectAsState()
+    val cloths = remember(entries) { assignCloths(entries.values) }
     var tab by rememberSaveable { mutableStateOf(ShelfTab.Reading) }
     var sort by rememberSaveable { mutableStateOf(ShelfSort.LastRead) }
     var sortMenu by remember { mutableStateOf(false) }
@@ -121,6 +130,8 @@ fun ShelfScreen(container: AppContainer, onRead: (Long) -> Unit, onOpenWork: (Lo
     var error by remember { mutableStateOf<Throwable?>(null) }
     val scope = rememberCoroutineScope()
     val selecting = selected.isNotEmpty()
+    // Null until the saved choice is read, so the shelf never opens in one layout and jumps to the other.
+    val covers by container.settings.shelfCovers.collectAsState(null)
 
     // Match the query in either Chinese script.
     LaunchedEffect(query) {
@@ -184,6 +195,11 @@ fun ShelfScreen(container: AppContainer, onRead: (Long) -> Unit, onOpenWork: (Lo
                         IconButton(onClick = { selected = emptySet() }) { Icon(Icons.Filled.Close, stringResource(R.string.cancel)) }
                     },
                     actions = {
+                        selected.singleOrNull()?.let { id ->
+                            IconButton(onClick = { selected = emptySet(); onOpenWork(id) }) {
+                                Icon(Icons.Outlined.Info, stringResource(R.string.home_details))
+                            }
+                        }
                         IconButton(onClick = { selected = if (selected.containsAll(shown.map { it.workId })) emptySet() else shown.map { it.workId }.toSet() }) {
                             Icon(Icons.Filled.SelectAll, stringResource(R.string.shelf_select_all))
                         }
@@ -194,6 +210,10 @@ fun ShelfScreen(container: AppContainer, onRead: (Long) -> Unit, onOpenWork: (Lo
                 TopAppBar(
                     title = { Text(stringResource(R.string.shelf_title)) },
                     actions = {
+                        IconButton(onClick = { scope.launch { container.settings.setShelfCovers(covers != true) } }) {
+                            if (covers == true) Icon(Icons.AutoMirrored.Filled.ViewList, stringResource(R.string.shelf_view_list))
+                            else Icon(Icons.Filled.GridView, stringResource(R.string.shelf_view_covers))
+                        }
                         Box {
                             IconButton(onClick = { sortMenu = true }) { Icon(Icons.AutoMirrored.Filled.Sort, stringResource(R.string.shelf_sort)) }
                             DropdownMenu(expanded = sortMenu, onDismissRequest = { sortMenu = false }) {
@@ -240,43 +260,65 @@ fun ShelfScreen(container: AppContainer, onRead: (Long) -> Unit, onOpenWork: (Lo
                 Text(errorMessage(it), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall,
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 6.dp))
             }
-            LazyColumn(Modifier.fillMaxSize()) {
-                if (shown.isEmpty()) {
-                    item {
-                        Text(
-                            stringResource(if (query.isNotBlank()) R.string.shelf_no_match else when (tab) {
-                                ShelfTab.Reading -> R.string.shelf_empty_reading
-                                ShelfTab.ToRead -> R.string.shelf_empty_to_read
-                                ShelfTab.Finished -> R.string.shelf_empty_finished
-                                ShelfTab.Updates -> R.string.shelf_no_updates
-                            }),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(32.dp),
+            fun onClick(e: LibraryEntry) = when {
+                e.workId in selected -> selected = selected - e.workId
+                selecting -> selected = selected + e.workId
+                else -> onRead(e.workId)
+            }
+            when {
+                covers == null -> Unit
+                shown.isEmpty() -> Text(
+                    stringResource(if (query.isNotBlank()) R.string.shelf_no_match else when (tab) {
+                        ShelfTab.Reading -> R.string.shelf_empty_reading
+                        ShelfTab.ToRead -> R.string.shelf_empty_to_read
+                        ShelfTab.Finished -> R.string.shelf_empty_finished
+                        ShelfTab.Updates -> R.string.shelf_no_updates
+                    }),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(32.dp),
+                )
+                covers == true -> LazyVerticalGrid(
+                    GridCells.Adaptive(104.dp), Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(20.dp),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                ) {
+                    items(shown, key = { it.workId }) { e ->
+                        ShelfCover(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = Motion.enter(Motion.Standard),
+                                placementSpec = Motion.enter(Motion.Standard),
+                                fadeOutSpec = Motion.exit(Motion.Fast),
+                            ),
+                            e = e,
+                            cloths = cloths,
+                            selecting = selecting,
+                            isSelected = e.workId in selected,
+                            busy = busy[e.workId] == true,
+                            onClick = { onClick(e) },
+                            onLongClick = { selected = selected + e.workId },
+                            onUpdate = { redownload(e) },
                         )
                     }
                 }
-                items(shown, key = { it.workId }) { e ->
-                    val isSelected = e.workId in selected
-                    ShelfRow(
-                        modifier = Modifier.animateItem(
-                            fadeInSpec = Motion.enter(Motion.Standard),
-                            placementSpec = Motion.enter(Motion.Standard),
-                            fadeOutSpec = Motion.exit(Motion.Fast),
-                        ),
-                        e = e,
-                        selecting = selecting,
-                        isSelected = isSelected,
-                        busy = busy[e.workId] == true,
-                        onClick = {
-                            when {
-                                selecting -> selected = if (isSelected) selected - e.workId else selected + e.workId
-                                else -> onRead(e.workId)
-                            }
-                        },
-                        onLongClick = { selected = selected + e.workId },
-                        onUpdate = { redownload(e) },
-                        onDetails = { onOpenWork(e.workId) },
-                    )
-                    HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+                else -> LazyColumn(Modifier.fillMaxSize()) {
+                    items(shown, key = { it.workId }) { e ->
+                        ShelfRow(
+                            modifier = Modifier.animateItem(
+                                fadeInSpec = Motion.enter(Motion.Standard),
+                                placementSpec = Motion.enter(Motion.Standard),
+                                fadeOutSpec = Motion.exit(Motion.Fast),
+                            ),
+                            e = e,
+                            cloths = cloths,
+                            selecting = selecting,
+                            isSelected = e.workId in selected,
+                            busy = busy[e.workId] == true,
+                            onClick = { onClick(e) },
+                            onLongClick = { selected = selected + e.workId },
+                            onUpdate = { redownload(e) },
+                            onDetails = { onOpenWork(e.workId) },
+                        )
+                    }
                 }
             }
         }
@@ -297,12 +339,57 @@ fun ShelfScreen(container: AppContainer, onRead: (Long) -> Unit, onOpenWork: (Lo
     }
 }
 
-/** Compact two-line row: "Title · Fandom", then author · chapters · progress. */
+/** Cover, title and progress. The work page is reached by selecting a single work. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ShelfCover(
+    modifier: Modifier = Modifier,
+    e: LibraryEntry,
+    cloths: Map<String, Cloth>,
+    selecting: Boolean,
+    isSelected: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onUpdate: () -> Unit,
+) {
+    Column(modifier.combinedClickable(onClick = onClick, onLongClick = onLongClick)) {
+        Box {
+            BookCover(e, cloths, Modifier.fillMaxWidth())
+            if (selecting) {
+                if (isSelected) Box(Modifier.matchParentSize().background(MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)))
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(6.dp)) {
+                    SelectionIcon(isSelected)
+                }
+            }
+        }
+        Text(e.title, style = MaterialTheme.typography.titleMedium, fontSize = MaterialTheme.typography.bodyMedium.fontSize,
+            lineHeight = MaterialTheme.typography.bodyMedium.lineHeight, maxLines = 2, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(top = 8.dp))
+        Text(if (e.lastReadAt > 0) progressLabel(e) else e.authors.joinToString(", "),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (busy) CircularProgressIndicator(Modifier.padding(top = 8.dp).size(22.dp), strokeWidth = 2.dp)
+        else if (e.hasUpdate && !selecting) TextButton(onClick = onUpdate, contentPadding = PaddingValues(0.dp)) {
+            Text(stringResource(R.string.shelf_update))
+        }
+    }
+}
+
+@Composable
+private fun SelectionIcon(isSelected: Boolean, modifier: Modifier = Modifier) = Icon(
+    if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.Circle, null,
+    tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+    modifier = modifier.size(22.dp),
+)
+
+/** Small cover, then title, fandom, and author · chapters · progress. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShelfRow(
     modifier: Modifier = Modifier,
     e: LibraryEntry,
+    cloths: Map<String, Cloth>,
     selecting: Boolean,
     isSelected: Boolean,
     busy: Boolean,
@@ -322,26 +409,16 @@ private fun ShelfRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selecting) {
-            Icon(
-                if (isSelected) Icons.Filled.CheckCircle else Icons.Outlined.Circle, null,
-                tint = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                modifier = Modifier.padding(end = 14.dp).size(22.dp),
-            )
+            SelectionIcon(isSelected, Modifier.padding(end = 14.dp))
         }
+        BookCover(e, cloths, Modifier.width(52.dp))
+        Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
-            val fandom = e.fandoms.firstOrNull()
-            Text(
-                buildAnnotatedString {
-                    append(e.title)
-                    if (fandom != null) {
-                        withStyle(SpanStyle(color = MaterialTheme.colorScheme.outline, fontWeight = FontWeight.Normal,
-                            fontSize = MaterialTheme.typography.bodySmall.fontSize)) {
-                            append("  ·  "); append(fandom)
-                        }
-                    }
-                },
-                style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+            Text(e.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            e.fandoms.firstOrNull()?.let {
+                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             val chapters = stringResource(R.string.stat_chapters, e.savedChapters.ifEmpty { e.chapterCount.toString() })
             Text(
                 e.authors.joinToString(", ") + " · " + chapters + (if (e.lastReadAt > 0) " · " + progressLabel(e) else ""),

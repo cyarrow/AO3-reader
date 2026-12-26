@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
@@ -11,6 +12,13 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontLoadingStrategy
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import io.github.cyarrow.ao3reader.R
 import io.github.cyarrow.ao3reader.data.AppAccent
 
 /** Accent tones per theme color: light-mode primary/container/on-container, dark-mode the same. */
@@ -88,6 +96,27 @@ private fun darkScheme(t: AccentTones) = darkColorScheme(
     error = Color(0xFFF2B8B5),
 )
 
+/**
+ * The reader's bundled serif, for titles outside the reader. Loaded asynchronously: the file is 16 MB and
+ * must not hold up the first frame, so titles start in the system font.
+ */
+@OptIn(ExperimentalTextApi::class)
+val BookSerif = FontFamily(
+    listOf(FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.noto_serif_tc, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)),
+            loadingStrategy = FontLoadingStrategy.Async)
+    },
+)
+
+/** Titles are set like a book; body text, labels and buttons stay in the system sans for legibility at small sizes. */
+private val AppTypography = Typography().run {
+    copy(
+        headlineSmall = headlineSmall.copy(fontFamily = BookSerif, fontWeight = FontWeight.SemiBold),
+        titleLarge = titleLarge.copy(fontFamily = BookSerif, fontWeight = FontWeight.SemiBold),
+        titleMedium = titleMedium.copy(fontFamily = BookSerif, fontWeight = FontWeight.SemiBold),
+    )
+}
+
 @Composable
 fun AO3ReaderTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
@@ -103,5 +132,5 @@ fun AO3ReaderTheme(
         darkTheme -> darkScheme(accent.tones())
         else -> lightScheme(accent.tones())
     }
-    MaterialTheme(colorScheme = scheme, content = content)
+    MaterialTheme(colorScheme = scheme, typography = AppTypography, content = content)
 }

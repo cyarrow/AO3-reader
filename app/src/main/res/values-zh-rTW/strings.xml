@@ -212,6 +212,8 @@
     <string name="shelf_tab_to_read">想讀</string>
     <string name="shelf_tab_finished">已讀完</string>
     <string name="shelf_tab_updates">有更新</string>
+    <string name="shelf_view_covers">封面檢視</string>
+    <string name="shelf_view_list">清單檢視</string>
     <string name="shelf_sort">排序</string>
     <string name="shelf_sort_last_read">最近閱讀</string>
     <string name="shelf_sort_added">最近加入</string>

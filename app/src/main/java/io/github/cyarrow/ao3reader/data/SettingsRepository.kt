@@ -17,6 +17,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_UPDATE_CHECK = longPreferencesKey("last_update_check")
         val SKIPPED_VERSION = stringPreferencesKey("skipped_version")
+        val SHELF_COVERS = booleanPreferencesKey("shelf_covers")
     }
 
     val autoCheckUpdates: Flow<Boolean> =
@@ -24,6 +25,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setAutoCheckUpdates(enabled: Boolean) {
         context.dataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = enabled }
+    }
+
+    /** Shelf shown as a wall of covers instead of a list. */
+    val shelfCovers: Flow<Boolean> =
+        context.dataStore.data.map { it[Keys.SHELF_COVERS] ?: false }
+
+    suspend fun setShelfCovers(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.SHELF_COVERS] = enabled }
     }
 
     suspend fun lastUpdateCheck(): Long =

@@ -214,6 +214,8 @@
     <string name="shelf_tab_to_read">Not started</string>
     <string name="shelf_tab_finished">Finished</string>
     <string name="shelf_tab_updates">Updates</string>
+    <string name="shelf_view_covers">Show covers</string>
+    <string name="shelf_view_list">Show list</string>
     <string name="shelf_sort">Sort</string>
     <string name="shelf_sort_last_read">Recently read</string>
     <string name="shelf_sort_added">Recently added</string>
